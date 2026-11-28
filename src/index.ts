@@ -13,6 +13,7 @@
 //   const tip = await cairn.chain.tip();
 //   await cairn.connect();                       // prompts the wallet once
 
+import { ANCHORS } from "@inversealtruism/csd-anchors";
 import { Http, readCapped, retryAfterMs, RetryWaitBudget, type FetchLike } from "./http.js";
 import { Chain, LightClient, type BlockHeader, type InclusionResult, type VerifiedHeader } from "./chain.js";
 import { IndexerClient } from "./indexer.js";
@@ -53,18 +54,26 @@ export interface CairnConfig {
    * "verified-inclusion" when its block header is PoW-verified; otherwise a lying node can serve a
    * fake header whose merkle matches a fake proof. The light client verifies the header chain
    * (PoW + LWMA + chainwork) forward from this pinned checkpoint; inclusion at a height ≥ the
-   * checkpoint is then trust-minimized. Defaults to the ecosystem checkpoint (same hash swapguard
-   * ships). Pin your own for full control. Txs BELOW the checkpoint degrade to "proof-consistent".
+   * checkpoint is then trust-minimized. Defaults to the newest entry of the pinned
+   * `@inversealtruism/csd-anchors` table (DEFAULT_SPV_CHECKPOINT). Pin your own for full control. Txs BELOW the
+   * checkpoint degrade to "proof-consistent".
    */
   spvCheckpoint?: { height: number; hash: string };
 }
 
-// The ecosystem SPV checkpoint: a consensus block hash, not a trusted server's word; the light client re-verifies
-// every header forward from here. It is picked in cairn (`scripts/bump-swapguard-cp.mjs`) and copied from
-// cairn/public/trade/swapguard.js's CP in the same cycle, never bumped here alone. test/spv-checkpoint.test.ts
-// checks it is a real block against a committed header capture; the cairn copies (swapguard.js and
-// `deploy/spv-checkpoint`) are checked in the cairn repo. Pin a newer one via config.spvCheckpoint.
-export const DEFAULT_SPV_CHECKPOINT = { height: 145564, hash: "0x00000000000038e17eda58d8bf92a5a908f14af63ea84515a7844bfe0c55f9b4" };
+// The default SPV checkpoint is the newest entry of the csd-anchors table this release pins exactly, so it moves only
+// with a re-pin of that package. A block hash, not a trusted server's word: the light client re-verifies every header
+// forward from it. test/spv-checkpoint.test.ts checks it is a real block against a committed header capture.
+const NEWEST_ANCHOR = ANCHORS.anchors[ANCHORS.anchors.length - 1];
+// csd-anchors' build refuses a table without an entry; this keeps a broken package from passing as no checkpoint.
+if (!NEWEST_ANCHOR) throw new Error("@inversealtruism/csd-anchors holds no anchor");
+/**
+ * The checkpoint a `Cairn` instance seeds its light client from when `config.spvCheckpoint` is unset: the newest
+ * entry of the pinned csd-anchors table, copied into a plain object.
+ * @deprecated Read the table from `@inversealtruism/csd-anchors` (`ANCHORS.anchors.at(-1)`), or pass your own anchor
+ * as `config.spvCheckpoint`. Kept, with this name and type, for callers that read it.
+ */
+export const DEFAULT_SPV_CHECKPOINT: { height: number; hash: string } = { height: NEWEST_ANCHOR.height, hash: NEWEST_ANCHOR.hash };
 
 const DEFAULT_CAIRN = "https://cairn-substrate.com";
 

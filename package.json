@@ -1,6 +1,6 @@
 {
   "name": "@inversealtruism/cairn-sdk",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "The Compute Substrate dApp kit: one cohesive toolkit to connect the Cairn Wallet, read the chain, the indexer and .csd names, verify self-certifying content, and resolve .csd names. Composes the published csd-* primitives.",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -118,16 +118,16 @@
     "prepublishOnly": "npm run build && npm test"
   },
   "dependencies": {
-    "@inversealtruism/cairnx-api": "1.0.0",
-    "@inversealtruism/cairnx-core": "0.2.10",
-    "@inversealtruism/csd-client": "0.1.20",
-    "@inversealtruism/csd-codec": "0.1.18",
-    "@inversealtruism/csd-crypto": "0.1.21",
-    "@inversealtruism/csd-light": "0.1.27",
-    "@inversealtruism/csd-tx": "0.1.24"
+    "@inversealtruism/cairnx-api": "1.0.1",
+    "@inversealtruism/cairnx-core": "0.2.11",
+    "@inversealtruism/csd-client": "0.1.21",
+    "@inversealtruism/csd-codec": "0.1.19",
+    "@inversealtruism/csd-crypto": "0.1.22",
+    "@inversealtruism/csd-light": "0.1.28",
+    "@inversealtruism/csd-tx": "0.1.25"
   },
   "peerDependencies": {
-    "@inversealtruism/cairnx-replica": "0.2.1"
+    "@inversealtruism/cairnx-replica": "0.2.2"
   },
   "peerDependenciesMeta": {
     "@inversealtruism/cairnx-replica": {
@@ -136,8 +136,9 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
-    "@inversealtruism/cairnx-replica": "0.2.1",
-    "@inversealtruism/csd-siwc": "0.1.22",
+    "@inversealtruism/cairnx-replica": "0.2.2",
+    "@inversealtruism/csd-anchors": "0.1.1",
+    "@inversealtruism/csd-siwc": "0.1.23",
     "@types/node": "22.19.20",
     "esbuild": "0.28.2",
     "playwright-core": "1.60.0",

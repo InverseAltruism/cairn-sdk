@@ -81,12 +81,13 @@ Module detail, the SPV header sync, the fill-verify surface and the integration 
 - Connection never pre-approves signatures: connect/getAddress are the only calls that return the address without a
   prompt after consent (getPermissions/revokePermissions are silent and origin-scoped); every signing method opens
   the wallet's clear-sign window (extension-enforced). Never imply otherwise in docs.
-- DEFAULT_SPV_CHECKPOINT is picked in cairn (`bump-swapguard-cp.mjs`) and copied here from
-  cairn/public/trade/swapguard.js's baked anchor in the same cycle; it is never a unilateral SDK edit. This repo
-  checks that the constant is a real block (`test/spv-checkpoint.test.ts` against the committed header capture; a
-  moved checkpoint needs a new capture); it does not read the cairn tree, so the copy in cairn (swapguard.js and its
-  ops files) is checked in the cairn repo when the anchor moves. Every checkpoint move names the affected band in
-  the CHANGELOG.
+- The default SPV checkpoint is the newest entry of `@inversealtruism/csd-anchors`, a devDependency pinned exactly
+  whose table the build inlines into `dist/` (the package is ES module only, and the CommonJS entry must load on
+  every Node 22); it moves only with a re-pin of that package, never as a literal edited here.
+  `DEFAULT_SPV_CHECKPOINT` keeps its name and type and is deprecated. `test/spv-checkpoint.test.ts` checks that the
+  default equals the table's newest entry and is a real block against the committed header capture (a moved
+  checkpoint needs a new capture), and `scripts/verify-tarball.mjs` that both packed entries carry it inline. Every
+  checkpoint move names the affected band in the CHANGELOG.
 - Never over-claim trust levels: verified-inclusion requires a PoW-verified header; same-origin proxy setups honestly
   degrade to proof-consistent. The user-facing description lives in `docs/SDK-GUIDE.md`; change it there.
 - cairn.names.* are server-trusted display reads. Never wire them straight into a payment target; payment-grade
@@ -166,8 +167,8 @@ checks).
   `scripts/check-consumer-pins.mjs`; it is not wired into this repo's CI.
 - cairn-wallet's `window.cairn` provider: the contract is `docs/PROVIDER.md` in the cairn-wallet repo, with the error
   codes in its `WALLET-ERROR-CODES.md`; `src/connect.ts` is the typed mirror of it.
-- The cairn server endpoints (/api/rpc, /api/headers, /content, /explorer/api, /trade/api/cairnx/*), and the SPV
-  checkpoint literal copied from cairn/public/trade/swapguard.js (each repo checks its copy against the chain).
+- The cairn server endpoints (/api/rpc, /api/headers, /content, /explorer/api, /trade/api/cairnx/*).
+- The SPV checkpoint table, `@inversealtruism/csd-anchors` from the csd-sdk monorepo (an exact devDependency).
 - The site's names page route `/names#/name/<name>[/<path>]` (read by cairn `public/names/route.js`), which
   `csdLinkToHttps` builds.
 - The opt-in wallet-connector E2E loads a sibling ../cairn-wallet/dist (override with `WALLET_EXT`).

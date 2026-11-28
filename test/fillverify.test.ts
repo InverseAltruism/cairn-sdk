@@ -514,20 +514,22 @@ console.log("\nP75-5 fill-surface guards:");
   // From LEGACY_HOLD_SUNSET_HEIGHT no legacy (pre-V28) hold is live, so CairnX rejects every fill of an open CSD offer
   // that attests the offer id (FILL_NO_LIVE_CLAIM, or FILL_WRONG_TARGET under a reservation): the CSD moves, the give
   // does not. A served legacy hold shape (no claimTxid, a claimTxid equal to the offer id, an unbounded claim end)
-  // would route the fill to the offer id; the refusal reads only the proven offer, the tip and the target.
+  // would route the fill to the offer id; cairnx-core's fillEndorsement refuses it, reading only the offer, the tip and
+  // the target.
   const SUNSET_TIPS = [LEGACY_HOLD_SUNSET_HEIGHT, 148_252];
+  const SUNSET_REASON = /^CairnX would refuse this fill \(from block 60044 an open CSD offer is filled only through a reservation: .*reserve the offer and attest the fclaim txid\)\) - do not sign it$/;
   const legacyShapes = (tip: number) => [
     ["no claimTxid", { claimedBy: BUYER, claimUntilHeight: tip + 15 }],
     ["claimTxid equal to the offer id", { claimedBy: BUYER, claimUntilHeight: tip + 15, claimTxid: open22.id }],
     ["claimTxid equal to the offer id in upper case", { claimedBy: BUYER, claimUntilHeight: tip + 15, claimTxid: "0x" + open22.id.slice(2).toUpperCase() }],
     ["claimUntilHeight Infinity", { claimedBy: BUYER, claimUntilHeight: Number.POSITIVE_INFINITY }],
   ] as const;
-  await ok("[sunset] at and past the legacy-hold sunset an offer-id fill of an open CSD offer is REFUSED (ok false, a reason, no plan) whatever hold the resolver serves; endorsement stays the core's own endorsed", async () => {
+  await ok("[sunset] at and past the legacy-hold sunset an offer-id fill of an open CSD offer is REFUSED (ok false, the core's sunset reason, no plan, endorsement refused) whatever hold the resolver serves", async () => {
     const out: string[] = [];
     for (const tip of SUNSET_TIPS) for (const [label, hold] of legacyShapes(tip)) {
       const r = await run(open22, { servedOffer: servedFor({ id: open22.id, height: 41_300, ...hold }), me: BUYER, tip }, 41_300);
-      if (!(r.ok === false && r.trust === "verified" && /from block 60044 .* pass the reservation's fclaim txid as fillTargetId/.test(r.reason ?? "") && r.fillTarget?.toLowerCase() === open22.id
-        && r.outputPlan === undefined && r.sized === false && r.endorsement?.verdict === "endorsed")) out.push(`${tip} ${label}: ok=${r.ok} target=${r.fillTarget?.toLowerCase() === open22.id ? "offer" : r.fillTarget} ${r.reason}`);
+      if (!(r.ok === false && r.trust === "verified" && SUNSET_REASON.test(r.reason ?? "") && r.fillTarget?.toLowerCase() === open22.id
+        && r.outputPlan === undefined && r.sized === false && r.endorsement?.verdict === "refused")) out.push(`${tip} ${label}: ok=${r.ok} target=${r.fillTarget?.toLowerCase() === open22.id ? "offer" : r.fillTarget} ${r.reason}`);
     }
     return out.length === 0 || (console.log(`      ${out.join("\n      ")}`), false);
   });
@@ -563,7 +565,7 @@ console.log("\nP75-5 fill-surface guards:");
     const tip = 148_252;
     const lie = await cairn.verifyOfferForFill(open22.id, servedFor({ id: open22.id, height: 41_300, claimedBy: BUYER, claimUntilHeight: tip + 15 }), { pay: "500000000", me: BUYER, tip });
     const honest = await cairn.verifyOfferForFill(open22.id, servedFor({ id: open22.id, height: 41_300, claimedBy: BUYER, claimUntilHeight: tip + 30, claimTxid: FCLAIM }), { pay: "500000000", me: BUYER, tip, fillTargetId: FCLAIM });
-    return lie.ok === false && /from block 60044 .* pass the reservation's fclaim txid as fillTargetId/.test(lie.reason ?? "") && lie.outputPlan === undefined
+    return lie.ok === false && SUNSET_REASON.test(lie.reason ?? "") && lie.outputPlan === undefined
       && honest.ok === true && honest.fillTarget === FCLAIM && Array.isArray(honest.outputPlan);
   });
   await ok("[token] a token-priced want is not-endorsable, never a refusal", async () => {
@@ -664,11 +666,11 @@ console.log("\nP75-5 fill-surface guards:");
   });
 }
 
-// The real facade over the real SPV header fixture (checkpoint 145,564; rows 145519..145598), so the light
+// The real facade over the real SPV header fixture (checkpoint 147,455; rows 147410..147489), so the light
 // client, the near-tip re-check and csd-light's own below-base answer all run for real.
 {
   type Row = { height: number; header: Record<string, unknown>; hash: string };
-  const ROWS = (JSON.parse(readFileSync(new URL("./fixtures/spv-headers-145519-80.json", import.meta.url), "utf8")) as { headers: Row[] }).headers;
+  const ROWS = (JSON.parse(readFileSync(new URL("./fixtures/spv-headers-147410-80.json", import.meta.url), "utf8")) as { headers: Row[] }).headers;
   const BASE = ROWS[0]!.height, TIP = ROWS[ROWS.length - 1]!.height;
   const mkCairn = (seen: string[], txHeight?: number) => new Cairn({ baseUrls: { cairn: "https://stub.test" }, fetch: (async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -733,7 +735,7 @@ console.log("\nP75-5 fill-surface guards:");
     const seen: string[] = [];
     const r = await mkCairn(seen, 110_000).verifyOfferForFill("0x" + "cd".repeat(32));
     await ok("[F4] an offer below the synced base is not transient", () => r.ok === false && r.transient !== true && r.trust === "unverified");
-    await ok("[F4] the reason says it is below the checkpoint window and names config.spvCheckpoint", () => /below this SDK's SPV checkpoint window \(base 145519\)/.test(r.reason ?? "") && /config\.spvCheckpoint/.test(r.reason ?? ""));
+    await ok("[F4] the reason says it is below the checkpoint window and names config.spvCheckpoint", () => /below this SDK's SPV checkpoint window \(base 147410\)/.test(r.reason ?? "") && /config\.spvCheckpoint/.test(r.reason ?? ""));
     const r2 = await mkCairn([], undefined).verifyOfferForFill("0x" + "cd".repeat(32));
     await ok("[F4 honest] a tx the node does not place in a block (mempool/unknown) stays transient", () => r2.ok === false && r2.transient === true);
   }

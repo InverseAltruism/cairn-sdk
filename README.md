@@ -14,9 +14,9 @@ The **Compute Substrate dApp kit:** one cohesive toolkit for building apps on CS
 npm i @inversealtruism/cairn-sdk
 ```
 
-The CairnX replica (`/replica`) is an optional peer dependency pinned to one exact version, 0.2.1 for this release, so
+The CairnX replica (`/replica`) is an optional peer dependency pinned to one exact version, 0.2.2 for this release, so
 that a process loads one cairnx-core. An app that installs another cairnx-replica version beside this SDK, for its
-`./server` entry too, is refused by npm with `ERESOLVE` (`peerOptional @inversealtruism/cairnx-replica@"0.2.1"`),
+`./server` entry too, is refused by npm with `ERESOLVE` (`peerOptional @inversealtruism/cairnx-replica@"0.2.2"`),
 and pnpm warns of an unmet peer. Install the version this release names; a newer replica comes with an SDK release
 that pins it. `--force` or `--legacy-peer-deps` installs the pair but can load two cairnx-core copies.
 
@@ -76,7 +76,7 @@ front door without the read API (a 404) they answer from the legacy list, and a 
 
 **`cairn.content`:** `prepare(obj)`/`put(obj)` → `{ payloadHash, canonical, bytes }`; `get(hash)` / `getBytes(hash)` (fetch **and verify** `sha256(bytes) === hash`, throws `ContentVerificationError` on tamper, resolves `null` when the origin answers 404 and throws `HttpError` on any other status); `hash(obj)`.
 
-**`cairn.chain`:** `tip()`, `utxos(addr)`, `submit(nodeJsonTx)`, `.client` (full `CsdClient`), `.light()` (a `LightClient` over the same RPC with no checkpoint and no batch header source: it proves nothing until seeded, and a sync from it reads one block per height through the RPC; for verified reads use `cairn.index.verifyInclusion()` and `cairn.verifyOfferForFill()`, which run the facade's light client seeded from `DEFAULT_SPV_CHECKPOINT`, or build your own `new LightClient({ client, checkpoints, headersBatchProvider })` from a pinned checkpoint). The package also re-exports the primitives under the `/chain` subpath: `buildSendVerified/buildProposeVerified/buildAttestVerified` (they check each input's value against its source transaction; use them over the bare `buildSend/buildPropose/buildAttest` with any RPC you do not run), `signTx`, `keygen`, `payloadHash`, `verifyMerkleProof`, `LightClient`, etc.
+**`cairn.chain`:** `tip()`, `utxos(addr)`, `submit(nodeJsonTx)`, `.client` (full `CsdClient`), `.light()` (a `LightClient` over the same RPC with no checkpoint and no batch header source: it proves nothing until seeded, and a sync from it reads one block per height through the RPC; for verified reads use `cairn.index.verifyInclusion()` and `cairn.verifyOfferForFill()`, which run the facade's light client seeded from the newest entry of the pinned `@inversealtruism/csd-anchors` table (also exported as the deprecated `DEFAULT_SPV_CHECKPOINT`; `spvCheckpoint` in the config takes your own), or build your own `new LightClient({ client, checkpoints, headersBatchProvider })` from a pinned checkpoint). The package also re-exports the primitives under the `/chain` subpath: `buildSendVerified/buildProposeVerified/buildAttestVerified` (they check each input's value against its source transaction; use them over the bare `buildSend/buildPropose/buildAttest` with any RPC you do not run), `signTx`, `keygen`, `payloadHash`, `verifyMerkleProof`, `LightClient`, etc.
 
 **Links:** `parseCsdLink(input)`, `formatCsdLink({ name, path })` and `csdLinkToHttps(link, origin)` read and write `web+csd:<name>[/<path>]` links. A link opens a name page and authorizes nothing; the grammar and the refusal codes are in the [guide](docs/SDK-GUIDE.md#links-webcsd).
 
@@ -85,7 +85,7 @@ Subpath imports are available for tree-shaking: `@inversealtruism/cairn-sdk/{con
 **`/replica`:** the CairnX replica, `@inversealtruism/cairnx-replica`'s browser entry re-exported whole: `open`, the
 sources, the verdict codes (`NOT_VERIFIED_CODES`, `NOTE_CODES`) and the levels. The replica is an optional peer
 dependency: install it with the cairnx-core this SDK pins
-(`npm i @inversealtruism/cairnx-replica@0.2.1 @inversealtruism/cairnx-core@0.2.10`) only if you import `/replica`; no
+(`npm i @inversealtruism/cairnx-replica@0.2.2 @inversealtruism/cairnx-core@0.2.11`) only if you import `/replica`; no
 other entry loads it. ES module only, like the replica: TypeScript refuses it from a CommonJS file under
 `module: "node16"` (TS1479), and `require()` loads it on Node 22.12 and later only. The guide has an example
 ("A replica").

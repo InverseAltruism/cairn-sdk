@@ -8,7 +8,7 @@ contract couplings and the integration notes. `AGENTS.md` keeps the rules; this 
 
 `src/` is built by tsup to esm+cjs+dts with 9 entry points (the `build` script in `package.json` lists them).
 
-- `index.ts`: Cairn facade, CairnConfig, DEFAULT_SPV_CHECKPOINT (height and hash are in the source), and the lazy
+- `index.ts`: Cairn facade, CairnConfig, DEFAULT_SPV_CHECKPOINT (deprecated; the newest csd-anchors entry), and the lazy
   PoW-verified header wiring into the indexer via `seededSpvLight`. See "SPV header sync" below.
 - `connect.ts`: CairnProvider typed contract, detectProvider/discoverProviders (csd:announceProvider discovery),
   WalletConnection (connect/getAddress/signInWithCsd/send/propose/attest/fillOffer/sealClaim/revealClaim/permissions/
@@ -80,11 +80,12 @@ self-hosted setups. The chain is the only source of truth; every read carries an
   clock more than 2 h behind) keeps the cache and surfaces as itself (C6, C7).
 - The per-attempt timeout is deliberately above the server's 10 s route deadline.
 - Cross-origin reach of that provider depends on the cairn server's CORS mount on /api/headers.
-- The checkpoint is picked in cairn (`bump-swapguard-cp.mjs`) and copied here in the same cycle; it is never a
-  unilateral SDK edit.
-- `test/spv-checkpoint.test.ts` recomputes the anchor's hash from a committed header capture
-  (`test/fixtures/spv-headers-*.json`, PoW and prev-links checked) and fails when the constant is not that block; a
-  moved checkpoint needs a new capture.
+- The default checkpoint is the newest entry of the `@inversealtruism/csd-anchors` table this release pins exactly
+  (a devDependency: tsup bundles devDependencies, so the table is inlined into `dist/` and the published package does
+  not depend on it). It moves with a re-pin of that package.
+- `test/spv-checkpoint.test.ts` checks that the default is the table's newest entry, recomputes its hash from a
+  committed header capture (`test/fixtures/spv-headers-*.json`, PoW and prev-links checked) and fails when it is
+  not that block; a moved checkpoint needs a new capture.
 - Verification only runs forward from the anchor, so a moved checkpoint turns reads below it into `proof-consistent`
   (behaviour described in `docs/SDK-GUIDE.md`). Every checkpoint move names the affected band in the CHANGELOG.
 
@@ -92,14 +93,14 @@ self-hosted setups. The chain is the only source of truth; every read carries an
 
 - `src/fillverify.ts` imports `feeBpsAt`, `bindOfferTerms`, `provenOfferTerms`, `provenOfferRefusal` (the resolver's
   creation rules for a proven offer, both activation gates included), `previewFill`, `fillEndorsement`,
-  `fillTargetId`, `isOpenClaimLane`, `LEGACY_HOLD_SUNSET_HEIGHT`, `offerExpiryHeightOf` and `offerFillTooLate` from
-  cairnx-core, with no local copies. The
+  `fillTargetId`, `offerExpiryHeightOf` and `offerFillTooLate` from cairnx-core, with no local copies. The
   ProvenOfferTerms interface and producer are single-sourced and corpus-equivalence-pinned by
   `test/proven-terms-corpus.test.ts`.
 - `preverifyOffer` judges a fill over the proven record plus the served running state (status, a partial offer's paid
   and delivered, the claim or reservation). A served status other than open refuses; a partial offer is never sized,
   but a pay `previewFill` says delivers nothing refuses; `me` and `tip` add `fillEndorsement`, `offerFillTooLate` and
-  the legacy-hold sunset (an open CSD offer's fill that attests the offer id is refused from that height).
+  the legacy-hold sunset, which `fillEndorsement` itself refuses from cairnx-core 0.2.11 (an open CSD offer's fill that
+  attests the offer id, from `LEGACY_HOLD_SUNSET_HEIGHT`).
   Without them `ok` is a verdict on the record, not on the caller's fill.
 - fillverify exports the `preverifyOffer` helper; the throw-on-nested-refusal write wrapper is `unwrapWrite` in
   `connect.ts`, not exported.

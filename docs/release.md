@@ -67,7 +67,9 @@ its directory, and reads the exit codes. The gate does not check the tag; step 5
   pnpm config can skip or fake the build.
 - It packs with scripts off, checks the packed dist/ equals what it just built, and requires the tarball's sha256 to
   equal the fresh pack's. The pack is deterministic; on a mismatch it lists the differing paths.
-- Both package entries must carry the ASDK-1 `fetch failed` arm and a parseable `DEFAULT_SPV_CHECKPOINT`.
+- Both package entries must carry the ASDK-1 `fetch failed` arm and the csd-anchors table inline, not an import of
+  the package, with the pinned table's newest entry as `DEFAULT_SPV_CHECKPOINT`; it prints that checkpoint. The
+  installed csd-anchors must be the version `package.json` pins.
 - The tarball's types: every file the `exports` map names must be in it, and a consumer importing every subpath must
   typecheck under node16 CommonJS, node16 ESM and bundler resolution (`scripts/check-consumer-types.mjs`, which also
   runs alone on a tarball). Each subpath gives `import` and `require` their own `types` (`.d.ts` and `.d.cts`);
