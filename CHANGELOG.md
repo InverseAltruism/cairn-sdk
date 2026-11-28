@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.9.2
+
+Wallet contract: as in 0.9.1 (the snapshot files are unchanged). Dependencies move to the csd-sdk packages published
+on 2026-11-28; the default SPV checkpoint moves from 145,564 to 147,455 and now comes from
+`@inversealtruism/csd-anchors`.
+
+### Changed
+
+- **The default SPV checkpoint moves from height 145,564 to 147,455**
+  (`0x00000000000054b5f8b49ddafb3fdde4054e61eb4505a7ddef509038e467a0fc`), the newest entry of
+  `@inversealtruism/csd-anchors` 0.1.1, where it was this package's own copy of the site's anchor. A later default
+  comes with a release that pins a newer csd-anchors. csd-anchors is a devDependency pinned exactly: the build inlines
+  its table into both entries (about 3.5 KB), so an install adds no package and `require()` of the main entry works on
+  every Node 22 (csd-anchors itself is an ES module only). The header the site serves at 147,455 has that hash. A cold
+  checkpoint-to-tip seed is 1,891 headers shorter. What a caller sees differently:
+  - `index.verifyInclusion(txid)` for **heights 145,564 to 147,454** returns `trustLevel: "proof-consistent"`,
+    `included: false`, where 0.9.1 returned `"verified-inclusion"`, `included: true`. The `reason` reads `indexer
+    proof only, header at <h> not verified (height <h> is below the SPV checkpoint 147455 (cannot PoW-verify
+    backward))`.
+  - `verifyOfferForFill` for an offer mined at **145,519 to 147,409** returns `ok: false, trust: "unverified"` (not
+    transient) with a reason naming the checkpoint window base 147,410 and `config.spvCheckpoint`. Offers mined at
+    147,410 to 147,454 sit inside the 46-header seed window and still verify on this path.
+  - Pass `config.spvCheckpoint: { height: 145564, hash: "0x00000000000038e17eda58d8bf92a5a908f14af63ea84515a7844bfe0c55f9b4" }`
+    to keep the old anchor.
+- `DEFAULT_SPV_CHECKPOINT` is deprecated. It keeps its name and type (`{ height: number; hash: string }`) and holds
+  the default above; read `ANCHORS` from `@inversealtruism/csd-anchors`, or pass your own `config.spvCheckpoint`.
+- Exact pins: cairnx-api 1.0.0 to 1.0.1, cairnx-core 0.2.10 to 0.2.11, csd-client 0.1.20 to 0.1.21, csd-codec 0.1.18
+  to 0.1.19, csd-crypto 0.1.21 to 0.1.22, csd-light 0.1.27 to 0.1.28, csd-tx 0.1.24 to 0.1.25; the optional peer and
+  dev dependency cairnx-replica 0.2.1 to 0.2.2; dev csd-siwc 0.1.22 to 0.1.23. An app that imports `/replica`
+  installs cairnx-replica 0.2.2 with cairnx-core 0.2.11.
+- `preverifyOffer` and `cairn.verifyOfferForFill`, with `me` and `tip` at or above `LEGACY_HOLD_SUNSET_HEIGHT`
+  (60,044), still refuse a fill of an open CSD offer whose target is the offer id (`ok: false`, no `outputPlan`), now
+  through cairnx-core 0.2.11's `fillEndorsement`, which refuses it itself: `endorsement` is `refused` where 0.9.1 kept
+  the core's `endorsed`, and the `reason` is `CairnX would refuse this fill (from block 60044 an open CSD offer is
+  filled only through a reservation: an attest on the offer id is chain-rejected after the payment moved (reserve the
+  offer and attest the fclaim txid)) - do not sign it`. The SDK's own copy of that rule is removed. A reservation's
+  fclaim target, taker-bound and token offers, and tips below that height answer as before.
+- `IndexerClient.verifyInclusion` answers `not-found` ("merkle branch does not fold to the claimed root") for a
+  transaction's branch read at a position it does not hold through an odd level's padding copy (transaction 4 of a
+  6-transaction block as position 6), which 0.9.1 returned as `verified-inclusion`: csd-codec 0.1.19's
+  `verifyMerkleProof` proves the position. Every honest proof verifies as before.
+- Passed through from the pins: csd-client's error for a non-2xx answer also carries `status` and, when it arrives
+  within 1 second, `body` (this SDK does not read them; its messages and verdicts are unchanged); `txToNodeJson` from
+  `/chain` throws on a field that is not hex, where csd-tx 0.1.24 encoded other bytes (every builder signs first,
+  and signing already threw).
+
+### Docs and internal
+
+- The header capture the SPV suites drive is re-taken at the new anchor (`test/fixtures/spv-headers-147410-80.json`),
+  and `test/spv-checkpoint.test.ts` checks that the default is csd-anchors' newest entry. `scripts/verify-tarball.mjs`
+  checks that both packed entries carry that entry inline and do not import csd-anchors.
+- `test/hardening.test.ts` reads every other position below 2 to the power of the branch length, in blocks of 1 to 9
+  transactions, as `not-found`.
+- AGENTS.md, the guide, the architecture and release notes and the README say where the default checkpoint comes
+  from; the guide no longer says a padding position folds.
+
 ## 0.9.1
 
 Wallet contract: as in 0.9.0 (the snapshot files are unchanged). Dependencies are unchanged; the optional peer
