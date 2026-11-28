@@ -137,6 +137,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
     "@inversealtruism/cairnx-replica": "0.2.2",
+    "@inversealtruism/csd-anchors": "0.1.1",
     "@inversealtruism/csd-siwc": "0.1.23",
     "@types/node": "22.19.20",
     "esbuild": "0.28.2",

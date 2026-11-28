@@ -278,8 +278,9 @@ RPC that forwards a transaction and answers with a refusal invites a new send, w
   folds a branch only at a position below 2 to the power of its length and refuses a fold through the copy that
   pads an odd level (transaction 4 of a 6-transaction block does not fold as position 6). Get the id by hashing a transaction body you hold (`txid(tx)` from
   `…/chain`); an id the indexer or anyone else hands you proves nothing on its own. The default `Cairn` wiring backs that with a light
-  client that PoW-verifies headers forward from a pinned checkpoint (`DEFAULT_SPV_CHECKPOINT`; pass
-  `spvCheckpoint` in the config to keep a different anchor). `included` is `true` only with
+  client that PoW-verifies headers forward from a pinned checkpoint (the newest entry of the
+  `@inversealtruism/csd-anchors` table this release pins, also exported as the deprecated `DEFAULT_SPV_CHECKPOINT`;
+  pass `spvCheckpoint` in the config to keep a different anchor). `included` is `true` only with
   `trustLevel: "verified-inclusion"` (the proof root matched a PoW-verified header). When no header can
   be verified (the tx is below the checkpoint, the header source is unreachable, or none is configured)
   a proof that only folds is `"proof-consistent"` with `included: false` and a `reason`: the indexer
@@ -300,9 +301,10 @@ RPC that forwards a transaction and answers with a refusal invites a new send, w
   `verifyOfferForFill` sync the cache forward first through `/api/headers` (512 headers a request), so
   the first check after a long idle takes a few requests longer; later checks add none. Concurrent checks on
   one `Cairn` instance share that sync.
-- **The checkpoint's age:** every `Cairn` instance syncs headers from `DEFAULT_SPV_CHECKPOINT` (or your
-  `spvCheckpoint`) to the tip on its first check, in memory, so that cost grows with the checkpoint's age. Each
-  release moves the default checkpoint; an app that stays on one release pays more each month. Estimates (720
+- **The checkpoint's age:** every `Cairn` instance syncs headers from the default checkpoint (or your
+  `spvCheckpoint`) to the tip on its first check, in memory, so that cost grows with the checkpoint's age. A
+  release that takes a newer csd-anchors table moves the default checkpoint; an app that stays on one release pays
+  more each month. Estimates (720
   blocks a day; 512 headers and about 325 bytes of JSON a header per request; 16 to 46 microseconds of CPU and
   about 0.5 KB of memory a header, measured on 2026-11-23): one year after the checkpoint, 515 requests, 82 MiB
   of JSON, 4 to 12 s of CPU and about 120 MiB of memory; three years after it, 1,541 requests, 245 MiB, 12 to

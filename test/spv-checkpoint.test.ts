@@ -1,11 +1,12 @@
-// DEFAULT_SPV_CHECKPOINT is a block on the chain: its hash is recomputed from a committed header fixture (a verbatim
-// /api/headers capture), the header meets its own PoW target, and the fixture's prev-links reach it from the capture's
-// first header. A wrong anchor makes the light client reject every proof above it, so this fails on any edit to the
-// constant that is not a real block. The fixture is re-captured whenever the checkpoint moves (see CHANGELOG).
-// The cairn site carries its own copy of the anchor; that copy is checked in the cairn repository, not read from here.
+// DEFAULT_SPV_CHECKPOINT is the newest entry of the pinned csd-anchors table, and that entry is a block on the chain:
+// its hash is recomputed from a committed header fixture (a verbatim /api/headers capture), the header meets its own
+// PoW target, and the fixture's prev-links reach it from the capture's first header. A wrong anchor makes the light
+// client reject every proof above it, so this fails on any checkpoint that is not a real block. The fixture is
+// re-captured whenever the checkpoint moves, that is, with a re-pin of csd-anchors (see CHANGELOG).
 import { readFileSync, readdirSync } from "node:fs";
+import { ANCHORS } from "@inversealtruism/csd-anchors";
 import { headerHash, headerHashBytes, powOk, type BlockHeader } from "@inversealtruism/csd-codec";
-import { DEFAULT_SPV_CHECKPOINT } from "../src/index.js";
+import { Cairn, DEFAULT_SPV_CHECKPOINT } from "../src/index.js";
 
 let pass = 0, fail = 0;
 const ok = (n: string, c: boolean) => { c ? (pass++, console.log("  ✅ " + n)) : (fail++, console.log("  ❌ " + n)); };
@@ -29,6 +30,14 @@ function anchoredInFixture(fixture: Row[], height: number, hash: string): boolea
   const h = fixture[i]!.header;
   return headerHash(h) === hash.toLowerCase() && powOk(headerHashBytes(h), h.bits);
 }
+
+const newest = ANCHORS.anchors[ANCHORS.anchors.length - 1]!;
+ok(`DEFAULT_SPV_CHECKPOINT is csd-anchors' newest entry (${newest.height})`, CP.height === newest.height && CP.hash === newest.hash);
+ok("a Cairn without spvCheckpoint seeds from DEFAULT_SPV_CHECKPOINT; with one, from that one", (() => {
+  const cp = (c: Cairn) => (c as unknown as { _spvCp: { height: number; hash: string } })._spvCp;
+  const own = { height: 1, hash: "0x" + "ab".repeat(32) };
+  return cp(new Cairn()) === CP && cp(new Cairn({ spvCheckpoint: own })) === own;
+})());
 
 if (!rows) {
   ok(`a test/fixtures/spv-headers-*.json capture covers the checkpoint height ${CP.height}`, false);

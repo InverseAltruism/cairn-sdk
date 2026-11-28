@@ -36,6 +36,9 @@ importers:
       '@inversealtruism/cairnx-replica':
         specifier: 0.2.2
         version: 0.2.2(@inversealtruism/cairnx-core@0.2.11)
+      '@inversealtruism/csd-anchors':
+        specifier: 0.1.1
+        version: 0.1.1
       '@inversealtruism/csd-siwc':
         specifier: 0.1.23
         version: 0.1.23
@@ -445,6 +448,10 @@ packages:
     hasBin: true
     peerDependencies:
       '@inversealtruism/cairnx-core': 0.2.11
+
+  '@inversealtruism/csd-anchors@0.1.1':
+    resolution: {integrity: sha512-amIvI5EoxlNECB8NXzzS+EdID05wz4FqVK5rj1Tl1oNfebzcQ98wOPdy8z2yKzUJyrIxUGm7DM5WE+u0ql/m/A==}
+    engines: {node: '>=18'}
 
   '@inversealtruism/csd-client@0.1.21':
     resolution: {integrity: sha512-2B0tfb2lY01VLqlyCAIFJrchbB1ZvOcdjgc9vjJIH9snwSq3uZqKsu+rNqYf4KBovhhJmdAALj6neV2P34BrhA==}
@@ -1063,6 +1070,8 @@ snapshots:
       '@inversealtruism/csd-codec': 0.1.19
       '@inversealtruism/csd-crypto': 0.1.22
       '@inversealtruism/csd-light': 0.1.28
+
+  '@inversealtruism/csd-anchors@0.1.1': {}
 
   '@inversealtruism/csd-client@0.1.21':
     dependencies:

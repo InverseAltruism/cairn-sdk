@@ -10,7 +10,8 @@
 //      The pack is deterministic, so any edited, stale or foreign byte in the tarball fails. On a mismatch
 //      the differing paths are listed.
 //   2. Both package entries (dist/index.js for ESM, dist/index.cjs for require()) exist, carry the ASDK-1
-//      transient arm ("fetch failed") and a parseable DEFAULT_SPV_CHECKPOINT, which is printed.
+//      transient arm ("fetch failed") and the csd-anchors table inline (a devDependency: the packed entry must not
+//      import it), with the newest entry of the pinned table, the default checkpoint, which is printed.
 //   3. The tarball's types: every file its exports map names is present, and a consumer importing every subpath
 //      typechecks under node16 CommonJS (all but ./replica), node20 CommonJS, node16 ESM and bundler resolution
 //      (scripts/check-consumer-types.mjs).
@@ -88,15 +89,24 @@ try {
     }
   }
 
-  // 2. Both entries of exports["."], read from the given tarball.
+  // 2. Both entries of exports["."], read from the given tarball. The default checkpoint is the newest entry of the
+  // csd-anchors table the build inlined from node_modules, which must be the version package.json pins.
+  const ANCHORS_PKG = "@inversealtruism/csd-anchors";
+  const anchorsDir = join(repo, "node_modules", ANCHORS_PKG);
+  const anchorsPin = pkg.devDependencies?.[ANCHORS_PKG];
+  const anchorsVersion = JSON.parse(readFileSync(join(anchorsDir, "package.json"), "utf8")).version;
+  if (anchorsVersion !== anchorsPin) die(`installed ${ANCHORS_PKG} ${anchorsVersion} is not the pinned ${anchorsPin} (run pnpm install --frozen-lockfile)`);
+  const newest = JSON.parse(readFileSync(join(anchorsDir, "anchors.json"), "utf8")).anchors.at(-1);
   for (const entry of ["dist/index.js", "dist/index.cjs"]) {
     const distPath = join(givenX, "package", entry);
     if (!existsSync(distPath)) die(`package/${entry} is missing from the tarball (a dist-less or half-built pack)`);
     const dist = readFileSync(distPath, "utf8");
     ok(`packed ${entry} carries the ASDK-1 "fetch failed" arm`, dist.includes("fetch failed"));
-    const m = dist.match(/DEFAULT_SPV_CHECKPOINT\s*=\s*\{\s*height:\s*(\d+)\s*,\s*hash:\s*["']([0-9a-fA-Fx]+)["']/);
-    ok(`packed ${entry} carries a parseable DEFAULT_SPV_CHECKPOINT`, !!m);
-    if (m) console.log(`  packed  ${entry} CP height=${m[1]} hash=${m[2].toLowerCase()}`);
+    ok(`packed ${entry} does not import ${ANCHORS_PKG} (a devDependency, inlined by the build)`,
+      !new RegExp(`(from|require\\()\\s*["']${ANCHORS_PKG}`).test(dist));
+    const inline = dist.includes(`{ "height": ${newest.height}, "hash": "${newest.hash}" }`) && /DEFAULT_SPV_CHECKPOINT\s*=\s*\{\s*height:\s*NEWEST_ANCHOR\.height/.test(dist);
+    ok(`packed ${entry} carries ${ANCHORS_PKG} ${anchorsPin}'s newest entry as DEFAULT_SPV_CHECKPOINT`, inline);
+    if (inline) console.log(`  packed  ${entry} CP height=${newest.height} hash=${newest.hash}`);
   }
 
   // 3. A consumer of the given tarball typechecks.

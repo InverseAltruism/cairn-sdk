@@ -8,7 +8,7 @@ contract couplings and the integration notes. `AGENTS.md` keeps the rules; this 
 
 `src/` is built by tsup to esm+cjs+dts with 9 entry points (the `build` script in `package.json` lists them).
 
-- `index.ts`: Cairn facade, CairnConfig, DEFAULT_SPV_CHECKPOINT (height and hash are in the source), and the lazy
+- `index.ts`: Cairn facade, CairnConfig, DEFAULT_SPV_CHECKPOINT (deprecated; the newest csd-anchors entry), and the lazy
   PoW-verified header wiring into the indexer via `seededSpvLight`. See "SPV header sync" below.
 - `connect.ts`: CairnProvider typed contract, detectProvider/discoverProviders (csd:announceProvider discovery),
   WalletConnection (connect/getAddress/signInWithCsd/send/propose/attest/fillOffer/sealClaim/revealClaim/permissions/
@@ -80,11 +80,12 @@ self-hosted setups. The chain is the only source of truth; every read carries an
   clock more than 2 h behind) keeps the cache and surfaces as itself (C6, C7).
 - The per-attempt timeout is deliberately above the server's 10 s route deadline.
 - Cross-origin reach of that provider depends on the cairn server's CORS mount on /api/headers.
-- The checkpoint is picked in cairn (`bump-swapguard-cp.mjs`) and copied here in the same cycle; it is never a
-  unilateral SDK edit.
-- `test/spv-checkpoint.test.ts` recomputes the anchor's hash from a committed header capture
-  (`test/fixtures/spv-headers-*.json`, PoW and prev-links checked) and fails when the constant is not that block; a
-  moved checkpoint needs a new capture.
+- The default checkpoint is the newest entry of the `@inversealtruism/csd-anchors` table this release pins exactly
+  (a devDependency: tsup bundles devDependencies, so the table is inlined into `dist/` and the published package does
+  not depend on it). It moves with a re-pin of that package.
+- `test/spv-checkpoint.test.ts` checks that the default is the table's newest entry, recomputes its hash from a
+  committed header capture (`test/fixtures/spv-headers-*.json`, PoW and prev-links checked) and fails when it is
+  not that block; a moved checkpoint needs a new capture.
 - Verification only runs forward from the anchor, so a moved checkpoint turns reads below it into `proof-consistent`
   (behaviour described in `docs/SDK-GUIDE.md`). Every checkpoint move names the affected band in the CHANGELOG.
 
