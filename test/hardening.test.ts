@@ -64,6 +64,28 @@ console.log("=== verifyInclusion: a position the branch cannot hold, or a height
   }
   ok(`honest: every position of blocks of 1 to 9 transactions is verified-inclusion at its own pos (${proofs} proofs)`,
     proofs === 45 && (misses.length === 0 || (console.log(`    ${misses.join("; ")}`), false)));
+  // csd-codec 0.1.19 proves the position: a transaction's real branch read at any other position below 2^levels does
+  // not fold. Before it, a position in an odd level's padding folded (transaction 4 of a 6-transaction block as 6).
+  const moved: string[] = [];
+  let others = 0;
+  for (let n = 1; n <= 9; n++) {
+    const ids = Array.from({ length: n }, (_, i) => "0x" + (i + 1).toString(16).padStart(2, "0").repeat(32));
+    const r0 = merkleRoot(ids);
+    for (let i = 0; i < n; i++) {
+      const merkle = merkleBranch(ids, i);
+      for (let pos = 0; pos < 2 ** merkle.length; pos++) {
+        if (pos === i) continue;
+        others++;
+        const proof = { block_height: 145_600, pos, merkle, merkle_root: r0 };
+        const ix = new IndexerClient(new Http({ baseUrl: "https://c.com", fetch: routerFetch([(u) => u.pathname.endsWith("/merkle-proof") ? json(proof) : undefined]) }),
+          { headerMerkleAt: async () => r0 });
+        const r: any = await ix.verifyInclusion(ids[i]!);
+        if (!(r.included === false && r.trustLevel === "not-found")) moved.push(`n=${n} tx ${i} as pos ${pos}: ${r.trustLevel}`);
+      }
+    }
+  }
+  ok(`a transaction's branch at another position below 2^levels is not-found in blocks of 1 to 9 (${others} positions, tx 4 of 6 as 6 among them)`,
+    others > 0 && (moved.length === 0 || (console.log(`    ${moved.join("; ")}`), false)));
   // The depth cap: a branch of 31 levels (the most csd-codec's 32-bit fold reads exactly) folds; 32 is refused.
   const deep = (levels: number) => {
     const sibs = Array.from({ length: levels }, (_, i) => "0x" + (i % 250 + 3).toString(16).padStart(2, "0").repeat(32));

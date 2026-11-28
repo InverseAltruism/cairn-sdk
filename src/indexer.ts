@@ -59,11 +59,9 @@ function cursorAfter(a: string, b: string): boolean {
   if (ta!.toLowerCase() !== tb!.toLowerCase()) return ta!.toLowerCase() > tb!.toLowerCase();
   return Number(va) > Number(vb);
 }
-// csd-codec's verifyMerkleProof folds pos as a 32-bit integer and reads one bit of it per branch level, so a pos at
-// or above 2^levels folds like its low bits; the bound keeps pos below 2^levels (31 levels: the deepest branch the
-// 32-bit fold reads exactly). It does not make pos the transaction's position: where a level pads an odd count by
-// duplicating its last node, a position in that padding folds too (tx 4 of a 6-tx block also folds as pos 6), and
-// telling them apart needs the block's transaction count, which the proof does not carry.
+// A proof whose pos is not below 2^levels, or whose branch is deeper than 31 levels, is malformed here, before the
+// fold. csd-codec's verifyMerkleProof (0.1.19) also returns false for such a pos and for a fold through an odd
+// level's padding copy, so a proof that folds names the value's position in the tree (test/hardening.test.ts).
 const MAX_PROOF_LEVELS = 31;
 function isValidMerkleProof(p: unknown): p is MerkleProof {
   if (!p || typeof p !== "object") return false;

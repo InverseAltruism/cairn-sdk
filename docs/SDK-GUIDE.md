@@ -220,7 +220,7 @@ app reads one vocabulary: each answer's `level`, `proof` and `vouch`, and the co
 dependency, installed by an app that imports this entry, with the cairnx-core this SDK pins:
 
 ```bash
-npm i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica@0.2.1 @inversealtruism/cairnx-core@0.2.10 @inversealtruism/cairnx-pin@0.1.1
+npm i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica@0.2.2 @inversealtruism/cairnx-core@0.2.11 @inversealtruism/cairnx-pin@0.1.1
 ```
 
 A name at level 3 from the release's pin and the hosted blocks above it, in a page:
@@ -240,7 +240,7 @@ await replica.close();
 Without a witness on another origin no answer is verified (`NOT_WITNESSED`): pass `witness`, one's own node through
 `nodeWitness`, to `hosted`.
 
-This release pins cairnx-replica 0.2.1. Note codes are an open set from 0.2.0: a minor version may add one,
+This release pins cairnx-replica 0.2.2. Note codes are an open set from 0.2.0: a minor version may add one,
 and the replica's README says to read a note it does not know as one that withholds nothing. 0.2.0 adds
 `SOURCE_FAILING` (the source's steps have failed, none settling, for more than `FAILING_MS`, 30 minutes) and exports
 `FAILING_MS`, `READ_ADVANCE_MS`, `STALE_MAX_MS` and `heldReplay` from this entry. Code that lists every
@@ -274,9 +274,9 @@ RPC that forwards a transaction and answers with a refusal invites a new send, w
   (`verifyInclusion`). `verifyInclusion()` folds the proof and checks its root against a header from
   `headerMerkleAt`. What it proves is that a 32-byte value is a node of that block's merkle tree, not that
   the value is a transaction: the tree has no leaf and node separation, so an inner node or the block's
-  merkle root itself folds as well. The returned `pos` is bounded by the proof's depth (below 2 to the power
-  of its length) but is not a proof of order: where the block's tree pads an odd level, another position folds
-  too (transaction 4 of a 6-transaction block also folds as position 6). Get the id by hashing a transaction body you hold (`txid(tx)` from
+  merkle root itself folds as well. The returned `pos` is the value's position in that tree: csd-codec 0.1.19
+  folds a branch only at a position below 2 to the power of its length and refuses a fold through the copy that
+  pads an odd level (transaction 4 of a 6-transaction block does not fold as position 6). Get the id by hashing a transaction body you hold (`txid(tx)` from
   `…/chain`); an id the indexer or anyone else hands you proves nothing on its own. The default `Cairn` wiring backs that with a light
   client that PoW-verifies headers forward from a pinned checkpoint (`DEFAULT_SPV_CHECKPOINT`; pass
   `spvCheckpoint` in the config to keep a different anchor). `included` is `true` only with
@@ -354,15 +354,15 @@ reason }`) and `fillTarget` (the id the attest must target at that tip: the offe
 while a live V28 reservation routes the offer). A `refused` verdict answers `ok: false` with no `outputPlan`
 (`sized: false`), as a served status other than `open` does; `not-endorsable` (a
 token-priced want, whose delivery depends on your token balance) is not a refusal. `ok` and `reason` are the SDK's
-verdict; `endorsement` is cairnx-core's opinion of the served hold alone, kept as the core returned it, so a fill the
-SDK refuses for the sunset or the expiry cushion below answers `ok: false` with `endorsed`: branch on `ok`. The claim fields the
+verdict; `endorsement` is cairnx-core's opinion of the served state alone, kept as the core returned it, so a fill the
+SDK refuses for the expiry cushion below answers `ok: false` with `endorsed`: branch on `ok`. The claim fields the
 endorsement reads (`claimedBy`, `claimUntilHeight`, `claimTxid`) are served by the resolver too, like `paid`, and
 `fillTarget` is derived from them: a resolver that serves `claimedBy` as your address turns `refused` into
 `endorsed` and `ok: true`, so rely on the Cairn Wallet's own fill preflight for the claim as well. From block 60,044
 (cairnx-core's `LEGACY_HOLD_SUNSET_HEIGHT`) no claim made before V28 is live and an open CSD offer fills only
 through a reservation's fclaim txid, so with `me` and `tip` a fill whose target is the offer id answers `ok: false`
-with no `outputPlan`, whatever claim is served: reserve the offer and pass the reservation's fclaim txid as
-`fillTargetId`. Every result that carries
+with no `outputPlan` and `endorsement` `refused`, whatever claim is served: reserve the offer and pass the
+reservation's fclaim txid as `fillTargetId`. Every result that carries
 the proven `terms` also carries the proven expiry: `expiresEpoch` and `expiresAt`, the first block height at
 which CairnX treats the offer as expired. A fill must be mined below `expiresAt`. With `me` and `tip`, a fill
 whose offer's last live block (`expiresAt - 1`) is fewer than 4 blocks above your tip (cairnx-core's
