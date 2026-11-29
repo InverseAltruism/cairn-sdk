@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.9.3
+
+Wallet contract: as in 0.9.2 (the snapshot files are unchanged). The optional peer cairnx-replica moves to 0.2.3, so
+this package installs beside the replica's latest again; the default SPV checkpoint moves from 147,455 to 151,551.
+
+### Changed
+
+- `@inversealtruism/cairnx-replica` 0.2.2 to 0.2.3 (the optional peer and the dev dependency, exact). With 0.9.2, `npm
+  i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica` ends in `ERESOLVE` since 0.2.3 is the replica's
+  latest. 0.2.3 adds the open server (`./server`, `cairnx-replica serve`); the browser entry `/replica` re-exports
+  has the same exports and type declarations as 0.2.2, and its dependencies and cairnx-core 0.2.11 peer are this
+  package's pins. An app that imports `/replica` installs cairnx-replica 0.2.3 with cairnx-core 0.2.11.
+- **The default SPV checkpoint moves from height 147,455 to 151,551**
+  (`0x000000000000191f297a249d532f46413a849105441f16bb2abcbd1962eecb94`), the newest entry of
+  `@inversealtruism/csd-anchors` 0.1.2 (dev, exact, inlined by the build as before). The header the site serves at
+  151,551 has that hash. A cold checkpoint-to-tip seed is 4,096 headers shorter. What a caller sees differently:
+  - `index.verifyInclusion(txid)` for **heights 147,455 to 151,550** returns `trustLevel: "proof-consistent"`,
+    `included: false`, where 0.9.2 returned `"verified-inclusion"`, `included: true`. The `reason` reads `indexer
+    proof only, header at <h> not verified (height <h> is below the SPV checkpoint 151551 (cannot PoW-verify
+    backward))`.
+  - `verifyOfferForFill` for an offer mined at **147,410 to 151,505** returns `ok: false, trust: "unverified"` (not
+    transient) with a reason naming the checkpoint window base 151,506 and `config.spvCheckpoint`. Offers mined at
+    151,506 to 151,550 sit inside the 46-header seed window and still verify on this path.
+  - Pass `config.spvCheckpoint: { height: 147455, hash: "0x00000000000054b5f8b49ddafb3fdde4054e61eb4505a7ddef509038e467a0fc" }`
+    to keep the old anchor.
+
+### Docs and internal
+
+- `scripts/release-gate.mjs` refuses a peer dependency pinned behind the registry's `latest`, so a release does not
+  ship already refusing to install beside the replica's latest.
+- The header capture the SPV suites drive is re-taken at the new anchor (`test/fixtures/spv-headers-151506-80.json`).
+- The README and the guide name cairnx-replica 0.2.3; the guide's pin example names 0.9.3.
+
 ## 0.9.2
 
 Wallet contract: as in 0.9.1 (the snapshot files are unchanged). Dependencies move to the csd-sdk packages published
