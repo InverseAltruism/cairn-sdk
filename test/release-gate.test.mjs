@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkRelease, compareRelease, digests, headOnOriginMaster, RECORD, treeClean, versionUnpublished } from "../scripts/release-gate.mjs";
+import { checkRelease, compareRelease, digests, headOnOriginMaster, peersAtLatest, RECORD, treeClean, versionUnpublished } from "../scripts/release-gate.mjs";
 
 let pass = 0, fail = 0;
 const ok = async (name, fn) => { try { await fn(); pass++; console.log("  ✓", name); } catch (e) { fail++; console.log("  ✗", name, "\n      ", e.message); } };
@@ -31,7 +31,7 @@ const origin = join(work, "origin.git");
 const repo = join(work, "repo");
 git(work, "init", "--bare", "-q", origin);
 git(work, "clone", "-q", origin, repo);
-writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "@scope/pkg", version: "1.0.0" }));
+writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "@scope/pkg", version: "1.0.0", peerDependencies: { "@scope/peer": "2.0.0" } }));
 writeFileSync(join(repo, ".gitignore"), "dist/\n");
 git(repo, "add", "-A"); git(repo, "commit", "-qm", "A");
 const A = git(repo, "rev-parse", "HEAD");
@@ -128,13 +128,32 @@ await ok("digests are npm's: sha1 hex (dist.shasum), sha512 base64 SRI (dist.int
     sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
   });
 });
+/** The registry as the gate asks it: `latest` of the peer answers `latest`, every other read `status` and `meta`. */
+const regPeer = (latest, status = 404, meta = null) => async (_n, v) => (v === "latest" ? { status: 200, meta: { version: latest } } : { status, meta });
+await ok("honest: a peer pinned at the registry's latest passes, and a package without peers passes", async () => {
+  const asked = [];
+  const r = await peersAtLatest({ "@scope/peer": "2.0.0" }, async (n, v) => { asked.push(`${n}@${v}`); return { status: 200, meta: { version: "2.0.0" } }; });
+  assert.deepEqual(r, { ok: true, reason: "" });
+  assert.deepEqual(asked, ["@scope/peer@latest"]);
+  assert.equal((await peersAtLatest(undefined, reg(500))).ok, true);
+});
+await ok("a peer pinned behind the registry's latest is refused, naming both versions (npm's ERESOLVE beside the latest)", async () => {
+  const r = await peersAtLatest({ "@inversealtruism/cairnx-replica": "0.2.2" }, regPeer("0.2.3"));
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /cairnx-replica is pinned at 0\.2\.2, the registry's latest is 0\.2\.3/);
+});
+await ok("a registry error, an answer without a version or an unreachable registry refuses", async () => {
+  assert.equal((await peersAtLatest({ "@scope/peer": "2.0.0" }, reg(500))).ok, false);
+  assert.equal((await peersAtLatest({ "@scope/peer": "2.0.0" }, reg(200, {}))).ok, false);
+  assert.equal((await peersAtLatest({ "@scope/peer": "2.0.0" }, async () => { throw new TypeError("fetch failed"); })).ok, false);
+});
 const bytes = new Uint8Array(Buffer.from("tarball bytes"));
 const d = digests(bytes);
 
 console.log("release gate, the whole check:");
 /** checkRelease over the scratch repo; pnpm calls are recorded, `pack` writes a tarball unless `noTarball`, `failing`
  *  names a pnpm step that fails, `during` runs inside the `test` step. */
-async function gate({ registry = reg(404), failing = "", verifyOk = true, noTarball = false, during = () => undefined } = {}) {
+async function gate({ registry = regPeer("2.0.0"), failing = "", verifyOk = true, noTarball = false, during = () => undefined } = {}) {
   const out = mkdtempSync(join(work, "out-"));
   const pnpm = [];
   const fake = (cmd, args) => {
@@ -163,7 +182,7 @@ await ok("a failing pnpm pack, or a pack that leaves no tarball, refuses and wri
   assert.deepEqual(r0.fails, ["pnpm pack"]);
   assert.equal(r0.record, undefined);
   const out = mkdtempSync(join(work, "out-"));
-  const r = await checkRelease({ root: repo, out, log: () => undefined, registry: reg(404), verify: () => ({ ok: true, out: "" }),
+  const r = await checkRelease({ root: repo, out, log: () => undefined, registry: regPeer("2.0.0"), verify: () => ({ ok: true, out: "" }),
     sh: shWith((_c, args) => { if (args[0] === "pack") writeFileSync(join(out, "x.tgz"), bytes); return { ok: args[0] !== "pack", out: "" }; }) });
   assert.deepEqual(r.fails, ["pnpm pack"]);
   assert.equal(existsSync(join(out, RECORD)), false);
@@ -182,8 +201,14 @@ await ok("a failing suite step refuses", async () => {
 await ok("a failing verify-tarball refuses", async () => { at(M); assert.deepEqual((await gate({ verifyOk: false })).fails, ["verify-tarball on the packed tarball"]); });
 await ok("a published version refuses", async () => {
   at(M);
-  const r = await gate({ registry: reg(200, {}) });
+  const r = await gate({ registry: regPeer("2.0.0", 200, {}) });
   assert.equal(r.fails.length, 1); assert.match(r.fails[0], /is not on the registry \(@scope\/pkg@1\.0\.0 is already on the registry\)/);
+});
+await ok("a peer pinned behind the registry's latest refuses the release", async () => {
+  at(M);
+  const r = await gate({ registry: regPeer("2.0.1") });
+  assert.deepEqual(r.fails, ["every peer dependency is pinned at the registry's latest (@scope/peer is pinned at 2.0.0, the registry's latest is 2.0.1)"]);
+  assert.equal(r.record, undefined);
 });
 await ok("a dirty tree and a HEAD off the line refuse, and the rest still runs and is listed", async () => {
   at(T);
