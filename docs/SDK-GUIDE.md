@@ -220,7 +220,7 @@ app reads one vocabulary: each answer's `level`, `proof` and `vouch`, and the co
 dependency, installed by an app that imports this entry, with the cairnx-core this SDK pins:
 
 ```bash
-npm i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica@0.2.2 @inversealtruism/cairnx-core@0.2.11 @inversealtruism/cairnx-pin@0.1.1
+npm i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica@0.2.3 @inversealtruism/cairnx-core@0.2.11 @inversealtruism/cairnx-pin@0.1.1
 ```
 
 A name at level 3 from the release's pin and the hosted blocks above it, in a page:
@@ -240,7 +240,7 @@ await replica.close();
 Without a witness on another origin no answer is verified (`NOT_WITNESSED`): pass `witness`, one's own node through
 `nodeWitness`, to `hosted`.
 
-This release pins cairnx-replica 0.2.2. Note codes are an open set from 0.2.0: a minor version may add one,
+This release pins cairnx-replica 0.2.3. Note codes are an open set from 0.2.0: a minor version may add one,
 and the replica's README says to read a note it does not know as one that withholds nothing. 0.2.0 adds
 `SOURCE_FAILING` (the source's steps have failed, none settling, for more than `FAILING_MS`, 30 minutes) and exports
 `FAILING_MS`, `READ_ADVANCE_MS`, `STALE_MAX_MS` and `heldReplay` from this entry. Code that lists every
@@ -554,8 +554,8 @@ safe       = ALPHA / DIGIT / "-" / "_" / "~"
 
 - The SDK is **0.x**: minor versions may change the API until 1.0 (semver: 0.y.z makes no
   compatibility promise). Read the changelog before upgrading.
-- **In apps: pin exactly** (`"@inversealtruism/cairn-sdk": "0.9.2"`) and commit your lockfile.
-  **In libraries that depend on the SDK: use a range** (`^0.9.2`; on 0.x a caret stays inside one minor) to avoid duplicate installs.
+- **In apps: pin exactly** (`"@inversealtruism/cairn-sdk": "0.9.3"`) and commit your lockfile.
+  **In libraries that depend on the SDK: use a range** (`^0.9.3`; on 0.x a caret stays inside one minor) to avoid duplicate installs.
 - The low-level **`@inversealtruism/csd-*` packages are versioned independently**, so their numbers differ.
   If you depend on more than one, pin each exactly and make sure your lockfile resolves a single
   `@inversealtruism/csd-codec` and a single `@inversealtruism/csd-crypto` (a codec that *signs* must be the
