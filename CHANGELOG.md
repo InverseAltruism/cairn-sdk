@@ -7,9 +7,9 @@ this package installs beside the replica's latest again; the default SPV checkpo
 
 ### Changed
 
-- `@inversealtruism/cairnx-replica` 0.2.2 to 0.2.3 (the optional peer and the dev dependency, exact). With 0.9.2, `npm
-  i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica` ends in `ERESOLVE` since 0.2.3 is the replica's
-  latest. 0.2.3 adds the open server (`./server`, `cairnx-replica serve`); the browser entry `/replica` re-exports
+- `@inversealtruism/cairnx-replica` 0.2.2 to 0.2.3 (the optional peer and the dev dependency, exact). With 0.9.2, installing
+  the replica's latest beside the SDK (`npm i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica@latest`, or
+  `@0.2.3`, or 0.2.3 already installed) ends in `ERESOLVE`; an unversioned install still resolves 0.2.2. 0.2.3 adds the open server (`./server`, `cairnx-replica serve`); the browser entry `/replica` re-exports
   has the same exports and type declarations as 0.2.2, and its dependencies and cairnx-core 0.2.11 peer are this
   package's pins. An app that imports `/replica` installs cairnx-replica 0.2.3 with cairnx-core 0.2.11.
 - **The default SPV checkpoint moves from height 147,455 to 151,551**
