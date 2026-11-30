@@ -4,8 +4,8 @@
 //
 //   node scripts/release-gate.mjs --out <dir>
 //       before the publish. Refuses unless the tree has no local change (tracked or untracked), HEAD is on the
-//       first-parent line of refs/remotes/origin/master as last fetched, and package.json's version is not on the
-//       registry. Then runs the repo's check (frozen install, typecheck, lint, dashes and paths, build, the unit
+//       first-parent line of refs/remotes/origin/master as last fetched, package.json's version is not on the
+//       registry, and every peer dependency is pinned at the registry's latest. Then runs the repo's check (frozen install, typecheck, lint, dashes and paths, build, the unit
 //       suites), packs into <dir> (new or empty, outside the checkout), runs verify-tarball.mjs on that tarball,
 //       checks the tree and HEAD again, writes <dir>/release-gate.json (name, version, commit, tarball, digests)
 //       and prints the commit and the tarball's sha1, sha512 integrity and sha256. Every check runs and is listed;
@@ -88,6 +88,27 @@ export async function versionUnpublished(/** @type {string} */ name, /** @type {
   }
 }
 
+/**
+ * Every peer dependency is pinned at the registry's `latest` for that package: npm refuses an install of this package
+ * beside the peer's latest with ERESOLVE when the exact pin is older. Any registry answer but a 200 carrying a
+ * version refuses.
+ */
+export async function peersAtLatest(/** @type {Record<string, string> | undefined} */ peers, registry = registryVersion) {
+  /** @type {string[]} */
+  const behind = [];
+  for (const [name, pin] of Object.entries(peers ?? {})) {
+    try {
+      const { status, meta } = await registry(name, "latest");
+      const latest = status === 200 && typeof meta?.version === "string" ? meta.version : "";
+      if (!latest) behind.push(`the registry answered HTTP ${status} without a version for ${name}@latest`);
+      else if (latest !== pin) behind.push(`${name} is pinned at ${pin}, the registry's latest is ${latest}`);
+    } catch (e) {
+      behind.push(`the registry could not be read for ${name}@latest (${e instanceof Error ? e.message : e})`);
+    }
+  }
+  return { ok: behind.length === 0, reason: behind.join("; ") };
+}
+
 // The repo's check, in AGENTS.md's order.
 const SUITE = [["install", "--frozen-lockfile"], ["typecheck"], ["lint"], ["check:dashes-paths"], ["build"], ["test"]];
 
@@ -118,6 +139,8 @@ export async function checkRelease(o) {
   chk("HEAD is on the first-parent line of origin/master", headOnOriginMaster(root, run));
   const free = await versionUnpublished(pkg.name, pkg.version, o.registry);
   chk(`${pkg.name}@${pkg.version} is not on the registry${free.ok ? "" : ` (${free.reason})`}`, free.ok);
+  const peers = await peersAtLatest(pkg.peerDependencies, o.registry);
+  chk(`every peer dependency is pinned at the registry's latest${peers.ok ? "" : ` (${peers.reason})`}`, peers.ok);
   for (const args of SUITE) {
     const r = run("pnpm", args, root);
     chk(`pnpm ${args.join(" ")}`, r.ok, r.out);

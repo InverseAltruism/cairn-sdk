@@ -1,6 +1,6 @@
 {
   "name": "@inversealtruism/cairn-sdk",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "description": "The Compute Substrate dApp kit: one cohesive toolkit to connect the Cairn Wallet, read the chain, the indexer and .csd names, verify self-certifying content, and resolve .csd names. Composes the published csd-* primitives.",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -127,7 +127,7 @@
     "@inversealtruism/csd-tx": "0.1.25"
   },
   "peerDependencies": {
-    "@inversealtruism/cairnx-replica": "0.2.2"
+    "@inversealtruism/cairnx-replica": "0.2.3"
   },
   "peerDependenciesMeta": {
     "@inversealtruism/cairnx-replica": {
@@ -136,8 +136,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
-    "@inversealtruism/cairnx-replica": "0.2.2",
-    "@inversealtruism/csd-anchors": "0.1.1",
+    "@inversealtruism/cairnx-replica": "0.2.3",
+    "@inversealtruism/csd-anchors": "0.1.2",
     "@inversealtruism/csd-siwc": "0.1.23",
     "@types/node": "22.19.20",
     "esbuild": "0.28.2",

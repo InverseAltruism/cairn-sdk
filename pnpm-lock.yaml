@@ -34,11 +34,11 @@ importers:
         specifier: 2.5.15
         version: 2.5.15
       '@inversealtruism/cairnx-replica':
-        specifier: 0.2.2
-        version: 0.2.2(@inversealtruism/cairnx-core@0.2.11)
+        specifier: 0.2.3
+        version: 0.2.3(@inversealtruism/cairnx-core@0.2.11)
       '@inversealtruism/csd-anchors':
-        specifier: 0.1.1
-        version: 0.1.1
+        specifier: 0.1.2
+        version: 0.1.2
       '@inversealtruism/csd-siwc':
         specifier: 0.1.23
         version: 0.1.23
@@ -442,15 +442,15 @@ packages:
     resolution: {integrity: sha512-hFwNhZGEF/uid7MkKQGHj8wH0trGngF0I1dLVLsWp8zH+JMnzT+M/7WwJiREoqgOu0UIAJuJU9Sf/8gE2kS7nw==}
     engines: {node: '>=18'}
 
-  '@inversealtruism/cairnx-replica@0.2.2':
-    resolution: {integrity: sha512-XPxwhZHxZqDy9nAFJJF9aHdZEGRZY/L3Jm2HuKd0wXhfgiC6nB//VjJBfDl56a5IRiC/WyJdypyEiQR9+lYzEw==}
+  '@inversealtruism/cairnx-replica@0.2.3':
+    resolution: {integrity: sha512-PIgvBOg/Ntx06/UcGv4g1POs0J2CX0FP88pmeQrksiLbYHy/bP+pFdQ4PKyODKQdUS3o1LMmN3fO1uRyllDiRQ==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
       '@inversealtruism/cairnx-core': 0.2.11
 
-  '@inversealtruism/csd-anchors@0.1.1':
-    resolution: {integrity: sha512-amIvI5EoxlNECB8NXzzS+EdID05wz4FqVK5rj1Tl1oNfebzcQ98wOPdy8z2yKzUJyrIxUGm7DM5WE+u0ql/m/A==}
+  '@inversealtruism/csd-anchors@0.1.2':
+    resolution: {integrity: sha512-2yO15kNi1t2JLCecoJ/DdHb+5q3NpUeDKGISNofFRqlwczsGT+KaYCVYUElN95xzAmG58MULNFcDmUZkMOzBmA==}
     engines: {node: '>=18'}
 
   '@inversealtruism/csd-client@0.1.21':
@@ -1063,7 +1063,7 @@ snapshots:
       '@inversealtruism/csd-codec': 0.1.19
       '@noble/hashes': 1.8.0
 
-  '@inversealtruism/cairnx-replica@0.2.2(@inversealtruism/cairnx-core@0.2.11)':
+  '@inversealtruism/cairnx-replica@0.2.3(@inversealtruism/cairnx-core@0.2.11)':
     dependencies:
       '@inversealtruism/cairnx-core': 0.2.11
       '@inversealtruism/csd-client': 0.1.21
@@ -1071,7 +1071,7 @@ snapshots:
       '@inversealtruism/csd-crypto': 0.1.22
       '@inversealtruism/csd-light': 0.1.28
 
-  '@inversealtruism/csd-anchors@0.1.1': {}
+  '@inversealtruism/csd-anchors@0.1.2': {}
 
   '@inversealtruism/csd-client@0.1.21':
     dependencies:

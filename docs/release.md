@@ -35,6 +35,10 @@ and says so) runs every check below, lists each as pass or FAIL, and exits 1 if 
   `merge-base --is-ancestor` is not this check.
 - package.json's version is not on the registry: only a 404 for `name@version` passes; a 200, any other status or
   an unreachable registry refuses.
+- Every peer dependency (the optional cairnx-replica) is pinned at the registry's `latest` for that package: an
+  older exact pin makes npm refuse this package beside the peer's latest with `ERESOLVE`. Any answer but a 200 with
+  a version refuses. A replica published after a release still breaks that install until the next SDK release
+  re-pins it; this check only keeps a release from shipping already behind.
 - The repo's check: `pnpm install --frozen-lockfile`, `typecheck`, `lint`, `check:dashes-paths`, `build`, `test`.
 - `pnpm pack` into `<dir>` (its `prepack` builds), then `verify-tarball.mjs` on that tarball.
 - After the check the tree is still clean and HEAD is still the commit the gate started at.

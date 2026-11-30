@@ -150,10 +150,11 @@ checks).
    `--config.minimum-release-age-exclude='@inversealtruism/*'` (`docs/release.md`).
 2. Gate: `git fetch origin`, then from a fresh worktree at the release commit run
    `node scripts/release-gate.mjs --out <new dir outside the checkout>`. It refuses a tree with any local change,
-   a HEAD that is not on the first-parent line of `origin/master` and a version already on the registry; runs the
-   check (frozen install, typecheck, lint, dashes and paths, build, unit suites); packs (`prepack` builds `dist/`);
-   runs `scripts/verify-tarball.mjs` on that tarball; checks the tree and HEAD again; writes
-   `<dir>/release-gate.json`; and prints the commit, sha1, integrity and sha256. Do not publish unless it exits 0.
+   a HEAD that is not on the first-parent line of `origin/master`, a version already on the registry and a peer
+   pinned behind the registry's latest; runs the check (frozen install, typecheck, lint, dashes and paths, build,
+   unit suites); packs (`prepack` builds `dist/`); runs `scripts/verify-tarball.mjs` on that tarball; checks the tree
+   and HEAD again; writes `<dir>/release-gate.json`; and prints the commit, sha1, integrity and sha256. Do not
+   publish unless it exits 0.
 3. Publish that tarball with a transient npm token in a `mktemp --userconfig` file, deleted right after; tokens are
    never stored.
 4. Compare: `node scripts/release-gate.mjs --compare <dir>` exits 0 only when the registry's `dist.shasum` and
