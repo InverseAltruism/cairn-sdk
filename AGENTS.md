@@ -178,6 +178,7 @@ checks).
 
 - `README.md`: what the package is, install, quick start.
 - `docs/SDK-GUIDE.md`: the third-party developer guide; the one description of the trust levels.
+- `docs/POST-QUANTUM.md`: what the post-quantum fork changes for an app, and what this SDK does about it.
 - `docs/architecture.md`: modules, SPV header sync, the fill-verify surface, the wallet contract, integration notes.
 - `docs/release.md`: why pack-then-publish, what the release gate and verify-tarball check, the pin gates.
 - `CHANGELOG.md`: one entry per release; every SPV checkpoint move names the affected band; "Notes moved from
