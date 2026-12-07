@@ -551,6 +551,13 @@ safe       = ALPHA / DIGIT / "-" / "_" / "~"
 
 `test/vectors/csd-link.json` holds the accepted and refused cases, each refusal with its code.
 
+## The post-quantum fork
+
+The node will move to new signing rules at a fork height that is not named yet. Fees, the smallest output, mining
+rewards, signatures per transaction, key records and sign-in all change from that height, and the CairnX convention
+keeps a fee minimum the node cannot show. [`POST-QUANTUM.md`](POST-QUANTUM.md) says what changes and what your code
+has to handle.
+
 ## Versioning & dependency hygiene
 
 - The SDK is **0.x**: minor versions may change the API until 1.0 (semver: 0.y.z makes no

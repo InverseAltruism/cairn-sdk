@@ -110,6 +110,11 @@ Content bytes are always verified client-side; merkle inclusion is verified when
 - **Where the wallet injects:** the top frame of every https page, and of http pages on `localhost` and `127.0.0.1`; not into iframes and not on other http hosts. Behind a per-origin consent gate: a site sees nothing until the user approves the connection, and the legacy `signIn()` stays first-party-only (the `FIRST_PARTY_ONLY` error code).
 - **Compatibility:** each release's [CHANGELOG](CHANGELOG.md) entry names the Cairn Wallet version whose error codes and params it follows.
 
+## The post-quantum fork
+
+The node will move to new signing rules at a fork height that is not named yet. What changes for an app (fees, the
+smallest output, rewards, key records, the CairnX minimum, sign-in) is in [`docs/POST-QUANTUM.md`](docs/POST-QUANTUM.md).
+
 ## Configuration
 
 ```ts
