@@ -7,9 +7,10 @@ export type SubmitOutcome = { answer: unknown } | { error: unknown };
 
 /**
  * - `accepted`: the node answered `ok: true`.
- * - `duplicate`: the node answered that it already holds these bytes ("already present"): pending, not a failure.
+ * - `duplicate`: the node answered that it already holds these bytes ("already present", or the code `duplicate`
+ *   with any other text but "submit validation did not finish"): pending, not a failure.
  * - `rejected`: an explicit refusal: the node's `ok: false` with its `err` text (any text but "already present" and
- *   "submit validation did not finish"), or HTTP 400, 413 or 429, read as refused from any sender. cairn-substrate.com answers 400 (its body cap) and 429
+ *   "submit validation did not finish", and without the code `duplicate`), or HTTP 400, 413 or 429, read as refused from any sender. cairn-substrate.com answers 400 (its body cap) and 429
  *   (its rate limit) before it forwards a submit, and nginx or Cloudflare answer a body cap with 413. Behind a front
  *   of your own that can answer one of them after forwarding, treat a `rejected` verdict that carries `status` as
  *   `inflight`.
@@ -22,7 +23,8 @@ export type SubmitOutcome = { answer: unknown } | { error: unknown };
  * (the fee is under this node's own price; it checked nothing else, so another node, or a fee of the `node_min_fee`
  * its `/rules` gives, may be taken), `min_fee` (the fee is under a floor of the rules), `min_output` (an output is
  * under the rules' smallest), or a name a later node adds. Absent when the answer has none. Only `duplicate` changes
- * the verdict; every other code leaves it to the node's text, as without a code.
+ * the verdict, and not on "submit validation did not finish", which stays `inflight`; every other code leaves it to
+ * the node's text, as without a code.
  */
 export type SubmitVerdict =
   | { verdict: "accepted" }
@@ -122,7 +124,8 @@ export function classifySubmit(outcome: SubmitOutcome): SubmitVerdict {
     const err = ok === false && Object.hasOwn(a, "err") ? a.err : undefined;
     const code = ok === false ? codeOf(a) : undefined;
     const coded = code === undefined ? {} : { code };
-    if (code === "duplicate" && typeof err === "string" && err) return { verdict: "duplicate", detail: err, code };
+    // "did not finish" says nothing was decided, whatever the code beside it.
+    if (code === "duplicate" && typeof err === "string" && err && !NOT_FINISHED.test(err)) return { verdict: "duplicate", detail: err, code };
     // The wallet's isSubmitDuplicateErr (cairn-wallet src/core/node.ts) is the rule's home; this matches it.
     if (ok === false && /already present/i.test(text(err ?? ""))) return { verdict: "duplicate", detail: text(err), ...coded };
     if (ok === false && typeof err === "string" && NOT_FINISHED.test(err)) return { verdict: "inflight", detail: err };

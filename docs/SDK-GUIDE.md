@@ -491,7 +491,8 @@ codes of [Links](#links-webcsd), and every wallet code below.
 > `classifySubmit` carries it on a `rejected` or `duplicate` verdict as sent: `node_price` (under that node's own
 > price; it checked nothing else, so another node, or the `node_min_fee` its `/rules` gives, may take it),
 > `min_fee` and `min_output` (under a floor of the rules), `conflict`, `duplicate`, or a name a later node adds.
-> The code `duplicate` reads as `duplicate` whatever the words; every other code leaves the verdict to the text. A code the
+> The code `duplicate` reads as `duplicate` whatever the words, except "submit validation did not finish", which
+> stays in flight; every other code leaves the verdict to the text. A code the
 > wallet sends that this SDK release does not list yet is kept on the error as sent (`errorCode(e)` returns it),
 > final, with the wallet's message, so you can branch on a newer wallet's code before the SDK lists it; the
 > `CairnErrorCode` type admits any string for that reason. A reply that names a code only the SDK assigns

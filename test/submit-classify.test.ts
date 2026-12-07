@@ -67,22 +67,29 @@ for (const err of ["fee below the relay floor", "missing utxo", "mempool conflic
   // Honest path: the node's answer without a code reads as before, with no code key.
   const plain = classifySubmit(await viaClient(body(200, JSON.stringify({ ok: false, txid: "0xab", err: "missing utxo" }))));
   ok("a refusal without a code is rejected with the node's text and no code key",
-    JSON.stringify(plain) === JSON.stringify({ verdict: "rejected", detail: "missing utxo" }));
+    JSON.stringify(plain) === JSON.stringify({ verdict: "rejected", detail: "missing utxo" }) && !("code" in plain));
   const dup = classifySubmit(await viaClient(body(200, JSON.stringify({ ok: false, txid: "0xab", err: "already present in mempool" }))));
   ok("\"already present\" without a code is duplicate with no code key",
-    JSON.stringify(dup) === JSON.stringify({ verdict: "duplicate", detail: "already present in mempool" }));
+    JSON.stringify(dup) === JSON.stringify({ verdict: "duplicate", detail: "already present in mempool" }) && !("code" in dup));
   // A code that is not a non-empty string is not read: the verdict is the one without it.
   for (const bad of [7, null, true, { duplicate: 1 }, ["duplicate"], ""]) {
     const r = classifySubmit({ answer: { ok: false, err: "missing utxo", code: bad } });
     const d = classifySubmit({ answer: { ok: false, err: "x", code: bad } });
     ok(`a code ${JSON.stringify(bad)} is ignored`, JSON.stringify(r) === JSON.stringify({ verdict: "rejected", detail: "missing utxo" })
-      && d.verdict === "rejected" && !("code" in d));
+      && !("code" in r) && d.verdict === "rejected" && !("code" in d));
   }
   // A code changes nothing where the node gave no verdict.
   ok("a code on an ok:false without err text, or on the node's \"did not finish\", stays in flight",
     classifySubmit({ answer: { ok: false, code: "duplicate" } }).verdict === "inflight"
     && classifySubmit({ answer: { ok: false, code: "min_fee", err: "submit validation did not finish: x" } }).verdict === "inflight");
-  ok("a code on ok:true is accepted, with no code", JSON.stringify(classifySubmit({ answer: { ok: true, code: "duplicate" } })) === JSON.stringify({ verdict: "accepted" }));
+  ok("code \"duplicate\" on the node's \"did not finish\" stays in flight, not duplicate",
+    classifySubmit({ answer: { ok: false, code: "duplicate", err: "submit validation did not finish: x" } }).verdict === "inflight");
+  const accepted = classifySubmit({ answer: { ok: true, code: "duplicate" } });
+  ok("a code on ok:true is accepted, with no code", JSON.stringify(accepted) === JSON.stringify({ verdict: "accepted" }) && !("code" in accepted));
+  // A code the body inherits is not the node's: the answer reads as without one.
+  const inherited = Object.assign(Object.create({ code: "duplicate" }) as Record<string, unknown>, { ok: false, err: "missing utxo" });
+  const iv = classifySubmit({ answer: inherited });
+  ok("an inherited code is not read", iv.verdict === "rejected" && "detail" in iv && iv.detail === "missing utxo" && !("code" in iv));
   const getter = { ok: false, err: "missing utxo" };
   Object.defineProperty(getter, "code", { enumerable: true, get() { throw new Error("getter"); } });
   let threw = false;
