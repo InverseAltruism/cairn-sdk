@@ -16,11 +16,18 @@ export type SubmitOutcome = { answer: unknown } | { error: unknown };
  * - `inflight`: no verdict; the node may hold the transaction (no answer, a timeout, a 5xx, any other status, a
  *   2xx body without the node's own boolean `ok`, an `ok: false` without the node's `err` text, the node's "submit
  *   validation did not finish").
+ *
+ * `code` on `duplicate` and `rejected` is the node's own name for its refusal, the `code` string of its answer, as
+ * sent: `duplicate` (it holds these bytes), `conflict` (another pending transaction spends these coins), `node_price`
+ * (the fee is under this node's own price; it checked nothing else, so another node, or a fee of the `node_min_fee`
+ * its `/rules` gives, may be taken), `min_fee` (the fee is under a floor of the rules), `min_output` (an output is
+ * under the rules' smallest), or a name a later node adds. Absent when the answer has none. Only `duplicate` changes
+ * the verdict; every other code leaves it to the node's text, as without a code.
  */
 export type SubmitVerdict =
   | { verdict: "accepted" }
-  | { verdict: "duplicate"; detail: string }
-  | { verdict: "rejected"; detail: string; status?: number }
+  | { verdict: "duplicate"; detail: string; code?: string }
+  | { verdict: "rejected"; detail: string; status?: number; code?: string }
   | { verdict: "inflight"; detail: string; status?: number };
 
 // Answered before forwarding: cairn-substrate.com's body cap (400) and rate limit (429), a body cap at nginx or
@@ -73,6 +80,16 @@ function statusOf(e: unknown): number | undefined {
   }
 }
 
+// The `code` of the node's answer: a non-empty string, else none. A getter that throws gives none.
+function codeOf(v: Record<string, unknown>): string | undefined {
+  try {
+    const c = Object.hasOwn(v, "code") ? v.code : undefined;
+    return typeof c === "string" && c ? c : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function messageOf(e: unknown): string {
   try {
     const m = (e as { message?: unknown } | null | undefined)?.message;
@@ -103,11 +120,14 @@ export function classifySubmit(outcome: SubmitOutcome): SubmitVerdict {
     const ok = ownOk(a);
     if (ok === true) return { verdict: "accepted" };
     const err = ok === false && Object.hasOwn(a, "err") ? a.err : undefined;
+    const code = ok === false ? codeOf(a) : undefined;
+    const coded = code === undefined ? {} : { code };
+    if (code === "duplicate" && typeof err === "string" && err) return { verdict: "duplicate", detail: err, code };
     // The wallet's isSubmitDuplicateErr (cairn-wallet src/core/node.ts) is the rule's home; this matches it.
-    if (ok === false && /already present/i.test(text(err ?? ""))) return { verdict: "duplicate", detail: text(err) };
+    if (ok === false && /already present/i.test(text(err ?? ""))) return { verdict: "duplicate", detail: text(err), ...coded };
     if (ok === false && typeof err === "string" && NOT_FINISHED.test(err)) return { verdict: "inflight", detail: err };
     // The node writes its reason in `err` on every refusal; an ok:false without it is not the node's answer.
-    if (ok === false && typeof err === "string" && err) return { verdict: "rejected", detail: err };
+    if (ok === false && typeof err === "string" && err) return { verdict: "rejected", detail: err, ...coded };
   }
   return { verdict: "inflight", detail: `a 2xx answer without the node's verdict: ${describeBody(a)}` };
 }

@@ -27,6 +27,12 @@ rule is 0.9.3's at every height. The default SPV checkpoint does not move (csd-a
   `recordAuthor` and adds `ScanOptions.pqHeight`. An app that imports `/replica` installs cairnx-replica 0.2.4 with
   cairnx-core 0.2.12.
 
+- `classifySubmit` carries the node's `code` (its name for a refusal: `node_price`, `min_fee`, `min_output`,
+  `duplicate`, `conflict`, or one a later node adds) as `code` on a `rejected` or `duplicate` verdict, as sent. The
+  code `duplicate` reads as `duplicate` whatever the node's words; every other code leaves the verdict as the text
+  gives it. An answer without a code, or with a code that is not a non-empty string, reads as in 0.9.3.
+  `test/fixtures/submit-classify-parity.vectors.json` moves to revision 2 with seven coded answers (98 in all).
+
 ### Docs and internal
 
 - The README and the guide name cairnx-replica 0.2.4 and cairnx-core 0.2.12; the guide's pin example names 0.9.4;

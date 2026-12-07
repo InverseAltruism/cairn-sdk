@@ -44,6 +44,51 @@ for (const err of ["fee below the relay floor", "missing utxo", "mempool conflic
     classifySubmit({ answer: { ok: false, err: "Submit Validation Did Not Finish: x" } }).verdict === "inflight"
     && classifySubmit({ answer: { ok: false, err: "fee too low; submit validation did not finish" } }).verdict === "rejected");
 }
+// The node's `code` (upstream's TxSubmitResp, with the texts it sends beside each): carried on the verdict as sent;
+// only "duplicate" changes the verdict.
+{
+  const coded: [string, string, string][] = [
+    ["node_price", "the fee is below what this node passes on (100000 for this transaction); the network's own floor is lower, and another node may take it", "rejected"],
+    ["min_fee", "fee 5000 is below the floor of 10000", "rejected"],
+    ["min_fee", "fee too low for propose", "rejected"],
+    ["min_output", "output below the floor of 10000", "rejected"],
+    ["conflict", "mempool conflict: a different pending transaction spends these coins", "rejected"],
+    ["duplicate", "already present in mempool", "duplicate"],
+    ["a_later_code", "a refusal a later node names", "rejected"],
+  ];
+  for (const [code, err, verdict] of coded) {
+    const v = classifySubmit(await viaClient(body(200, JSON.stringify({ ok: false, txid: "0xab", mempool_len: 3, err, code }))));
+    ok(`the node's code "${code}" (${err.slice(0, 32)}...) is ${verdict} and carried as sent`,
+      v.verdict === verdict && "code" in v && v.code === code && "detail" in v && v.detail === err);
+  }
+  // The code, not the words, names a duplicate: a node may word it otherwise.
+  const v = classifySubmit({ answer: { ok: false, err: "this transaction is waiting here", code: "duplicate" } });
+  ok("code \"duplicate\" with other words is duplicate", v.verdict === "duplicate" && v.code === "duplicate");
+  // Honest path: the node's answer without a code reads as before, with no code key.
+  const plain = classifySubmit(await viaClient(body(200, JSON.stringify({ ok: false, txid: "0xab", err: "missing utxo" }))));
+  ok("a refusal without a code is rejected with the node's text and no code key",
+    JSON.stringify(plain) === JSON.stringify({ verdict: "rejected", detail: "missing utxo" }));
+  const dup = classifySubmit(await viaClient(body(200, JSON.stringify({ ok: false, txid: "0xab", err: "already present in mempool" }))));
+  ok("\"already present\" without a code is duplicate with no code key",
+    JSON.stringify(dup) === JSON.stringify({ verdict: "duplicate", detail: "already present in mempool" }));
+  // A code that is not a non-empty string is not read: the verdict is the one without it.
+  for (const bad of [7, null, true, { duplicate: 1 }, ["duplicate"], ""]) {
+    const r = classifySubmit({ answer: { ok: false, err: "missing utxo", code: bad } });
+    const d = classifySubmit({ answer: { ok: false, err: "x", code: bad } });
+    ok(`a code ${JSON.stringify(bad)} is ignored`, JSON.stringify(r) === JSON.stringify({ verdict: "rejected", detail: "missing utxo" })
+      && d.verdict === "rejected" && !("code" in d));
+  }
+  // A code changes nothing where the node gave no verdict.
+  ok("a code on an ok:false without err text, or on the node's \"did not finish\", stays in flight",
+    classifySubmit({ answer: { ok: false, code: "duplicate" } }).verdict === "inflight"
+    && classifySubmit({ answer: { ok: false, code: "min_fee", err: "submit validation did not finish: x" } }).verdict === "inflight");
+  ok("a code on ok:true is accepted, with no code", JSON.stringify(classifySubmit({ answer: { ok: true, code: "duplicate" } })) === JSON.stringify({ verdict: "accepted" }));
+  const getter = { ok: false, err: "missing utxo" };
+  Object.defineProperty(getter, "code", { enumerable: true, get() { throw new Error("getter"); } });
+  let threw = false;
+  try { ok("a code whose getter throws is ignored", classifySubmit({ answer: getter }).verdict === "rejected"); } catch { threw = true; }
+  ok("a code whose getter throws does not make it throw", !threw);
+}
 // The node writes `err` on every refusal; an ok:false without that string is someone else's body, so no verdict.
 for (const answer of [{ ok: false }, { ok: false, err: null }, { ok: false, err: "" }, { ok: false, err: { code: 1 } }, { ok: false, err: 12345678901234567890n }]) {
   ok(`an ok:false without the node's err text is in flight, not rejected (${Object.keys(answer).join(",")}: ${typeof answer.err})`, classifySubmit({ answer }).verdict === "inflight");
