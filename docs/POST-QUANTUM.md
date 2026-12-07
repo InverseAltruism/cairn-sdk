@@ -13,7 +13,8 @@ Nothing here is in force yet. The fork height is not named.
 - Both are unset today. The release of the node that names H also names K. K is a day or so after that release is
   announced, and it never moves, even if H moves. The interval between the naming and H is one week.
 - Once named, both are constants in `@inversealtruism/csd-codec` (`PQ_HEIGHT` and `KEY_RECORDS_FROM`, `null` until
-  then). Take them from there. Do not decide that a block is under the new rules from its header's version: software
+  then). Take them from there. They are in csd-sdk's source and not in the csd-codec this SDK pins yet (0.1.20 has
+  neither); a later csd-codec release carries them. Do not decide that a block is under the new rules from its header's version: software
   ready for H writes version 2 before H as well. The height decides.
 
 ## What changes from H
@@ -99,8 +100,10 @@ So any CairnX or Uplink record you build pays the larger of the node's price and
 - The new key is not derived from the old curve key. A backup of the curve key alone does not give back the new
   key. Keep both: the curve key signs until H and for any address that is not bound, the new key from H.
 - In the Cairn Wallet release that makes bindings, a seed account's new key comes from the seed phrase, so the phrase
-  restores both. For an
-  imported account the backup is the seed phrase and the address, since the seed does not know the address.
+  restores both.
+- An imported account's curve key is a raw key, not derived from the seed. Its new key is derived from the seed and
+  the address, so the seed phrase and the address restore the new key only. Its backup holds the raw curve key as
+  well: that key signs until H, and for as long as the account is not bound.
 - SLH-DSA has no public derivation. A watch-only service cannot make fresh deposit addresses from a public key, as
   it can from an extended curve key. From H, deposit addresses need a batch of keys derived ahead of time with the
   secret, or reuse of an address, which SLH-DSA tolerates far beyond any wallet's use.
@@ -124,11 +127,14 @@ cairn-sdk 0.9.4:
 - The builders it re-exports keep at least one base unit of change when no output is asked for, and refuse a
   transaction with no outputs, which the node refuses at every height. They do not know the floors of H.
 
-Planned for the release that pins csd-sdk's next packages:
+Planned for the release that pins csd-sdk's next packages: the option to name H in the fill check. From H the coin's
+owner is then the author without a signature check only when input 0 carries the new form (7,889 bytes, the first
+byte 1). An input 0 in the old 99-byte form still needs the owner's curve signature, at every height.
 
-- the option to name H in the fill check, from which the coin's owner alone is the author;
-- provider types for sign-in with the new key;
+Planned for later releases, each when the part it depends on ships:
+
+- provider types for sign-in with the new key, with the Cairn Wallet release that signs in with it;
 - `csd.key` named as reserved in the provider contract;
-- the mark on a waiting reward in the indexer's coin list, documented.
+- the mark on a waiting reward in the indexer's coin list, documented once the indexer serves it.
 
-Until that release, treat this page as the list of what your own code has to handle.
+Until then, treat this page as the list of what your own code has to handle.
