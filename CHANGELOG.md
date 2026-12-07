@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.9.4
+
+Wallet contract: as in 0.9.3 (the snapshot files are unchanged). Dependencies move to the csd-sdk packages published
+on 2026-12-07, and the fill check names an offer's author with csd-crypto `recordAuthor`, with no fork height, so the
+rule is 0.9.3's at every height. The default SPV checkpoint does not move (csd-anchors stays at 0.1.2).
+
+### Changed
+
+- `preverifyOffer` and `verifyOfferForFill` take the offer's author (its seller, and its payee when the record names
+  none) from csd-crypto `recordAuthor(propose, sourceTx, { height, pqHeight: null })`, where `height` is the offer's
+  merkle-proven inclusion height. The rule is 0.9.3's: the owner of the coin input 0 spends, only when input 0 carries
+  that owner's signature; the source tx's txid check is `recordAuthor`'s own. Through `verifyOfferForFill` every
+  verdict is 0.9.3's. A `preverifyOffer` caller with its own light client gets a transient "couldn't prove the
+  offer's on-chain author" where 0.9.3 answered otherwise for bodies and heights no node serves: an input 0 prevTxid
+  not in 0x lowercase hex or a later input whose scriptSig is not hex (0.9.3: ok), and an inclusion height that is
+  not a non-negative safe integer (0.9.3: `ok` without the served offer, a refusal with it).
+- No fork height setting: the option to name H, from which the coin's owner alone is the author, comes with a later
+  release.
+- `@inversealtruism/cairnx-api` 1.0.2, `cairnx-core` 0.2.12, `csd-client` 0.1.22, `csd-codec` 0.1.20, `csd-crypto`
+  0.1.23, `csd-light` 0.1.29, `csd-tx` 0.1.26, exact; dev `csd-siwc` 0.1.24. From csd-tx 0.1.26 the builders this
+  package re-exports keep at least one base unit of change when no output is asked for and refuse a transaction with
+  no outputs, which the node refuses at every height.
+- The optional peer `@inversealtruism/cairnx-replica` 0.2.3 to 0.2.4 (and the dev dependency), exact. The browser
+  entry `/replica` re-exports has type declarations byte-identical to 0.2.3's; 0.2.4 binds a record's author with
+  `recordAuthor` and adds `ScanOptions.pqHeight`. An app that imports `/replica` installs cairnx-replica 0.2.4 with
+  cairnx-core 0.2.12.
+
+### Docs and internal
+
+- The README and the guide name cairnx-replica 0.2.4 and cairnx-core 0.2.12; the guide's pin example names 0.9.4;
+  `docs/architecture.md` describes the author rule of the fill-verify surface.
+
 ## 0.9.3
 
 Wallet contract: as in 0.9.2 (the snapshot files are unchanged). The optional peer cairnx-replica moves to 0.2.3, so

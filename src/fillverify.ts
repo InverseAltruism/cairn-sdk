@@ -27,7 +27,7 @@
 // behavior-frozen `fillIsSafe` / `requiredFillOutputs` / `previewFill` exported for existing consumers).
 import { rpcTxToTx, type RpcTxJson } from "@inversealtruism/csd-client";
 import { txid, payloadHash } from "@inversealtruism/csd-codec";
-import { authorOf } from "@inversealtruism/csd-crypto";
+import { recordAuthor } from "@inversealtruism/csd-crypto";
 import {
   parseRecord, feeBpsAt, bindOfferTerms, provenOfferTerms, provenOfferRefusal, fillOutputPlan, isTokenWant,
   fillEndorsement, fillIsSafe, requiredFillOutputs, previewFill, offerExpiryHeightOf, offerFillTooLate, FILL_TIP_MARGIN,
@@ -138,13 +138,16 @@ function bindPlannedSums(
   return undefined;
 }
 
-// The offer's author: csd-crypto `authorOf` over the proven Propose and the funded output's scriptPubkey. That
-// scriptPubkey is read from the source tx only after its recomputed txid equals the outpoint (the txid commits it).
-// The Propose's scriptSig is not merkle-committed, so a body served without the owner's signature has no author.
+// The offer's author: csd-crypto `recordAuthor` over the proven Propose and the source tx of the coin its input 0 spends
+// (recordAuthor recomputes that tx's txid and requires it to be the outpoint). H is passed as null: input 0 must carry
+// the coin owner's signature, because the Propose's scriptSig is not merkle-committed and a body served without it has
+// no author. The csd-crypto pinned here takes the coin alone from any H, 0 included; a fork height is passed only from
+// a csd-crypto whose rule checks the new form's shape and refuses 0.
 // Returns the lowercased 0x-addr, or null on any miss, mismatch, coinbase or unsigned body.
 async function provenAuthor(
   client: { tx(id: string): Promise<unknown> },
   provenTx: ReturnType<typeof rpcTxToTx>,
+  height: number,
 ): Promise<string | null> {
   const in0 = provenTx.inputs?.[0];
   if (!in0 || (String(in0.prevTxid).toLowerCase() === COINBASE && Number(in0.vout) === 0xffffffff)) return null;
@@ -154,8 +157,7 @@ async function provenAuthor(
   if (!body || !Array.isArray(body.outputs) || !Array.isArray(body.inputs)) return null;
   let src: ReturnType<typeof rpcTxToTx>;
   try { src = rpcTxToTx(body); } catch { return null; }
-  if (String(txid(src)).toLowerCase() !== String(in0.prevTxid).toLowerCase()) return null;   // forged source body
-  return authorOf(provenTx, src.outputs?.[Number(in0.vout)]?.scriptPubkey);
+  return recordAuthor(provenTx, src, { height, pqHeight: null });
 }
 
 /** The inputs that judge a fill rather than the offer. `me` and `tip` run cairnx-core's `fillEndorsement`. */
@@ -342,7 +344,7 @@ export async function preverifyOffer(opts: {
   if (String(payloadHash(rec)).toLowerCase() !== String(incl.appPayloadHash).toLowerCase())
     return { ok: false, trust: "unverified", reason: "the offer record doesn't match the on-chain (merkle-proven) commitment" };
 
-  const seller = await provenAuthor(opts.client, provenTx);
+  const seller = await provenAuthor(opts.client, provenTx, blockHeight);
   if (!seller) return { ok: false, trust: "verified", transient: true, blockHeight, reason: "couldn't prove the offer's on-chain author yet; the chain view may be catching up, try again" };
   // The cast is sound: rec passed the t==="offer" payload-hash-bound guard above; parseRecord's widened
   // partial type simply lacks the OfferRecord brand the pinned signatures demand.

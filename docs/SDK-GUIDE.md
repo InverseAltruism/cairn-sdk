@@ -220,7 +220,7 @@ app reads one vocabulary: each answer's `level`, `proof` and `vouch`, and the co
 dependency, installed by an app that imports this entry, with the cairnx-core this SDK pins:
 
 ```bash
-npm i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica@0.2.3 @inversealtruism/cairnx-core@0.2.11 @inversealtruism/cairnx-pin@0.1.1
+npm i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica@0.2.4 @inversealtruism/cairnx-core@0.2.12 @inversealtruism/cairnx-pin@0.1.1
 ```
 
 A name at level 3 from the release's pin and the hosted blocks above it, in a page:
@@ -240,7 +240,7 @@ await replica.close();
 Without a witness on another origin no answer is verified (`NOT_WITNESSED`): pass `witness`, one's own node through
 `nodeWitness`, to `hosted`.
 
-This release pins cairnx-replica 0.2.3. Note codes are an open set from 0.2.0: a minor version may add one,
+This release pins cairnx-replica 0.2.4. Note codes are an open set from 0.2.0: a minor version may add one,
 and the replica's README says to read a note it does not know as one that withholds nothing. 0.2.0 adds
 `SOURCE_FAILING` (the source's steps have failed, none settling, for more than `FAILING_MS`, 30 minutes) and exports
 `FAILING_MS`, `READ_ADVANCE_MS`, `STALE_MAX_MS` and `heldReplay` from this entry. Code that lists every
@@ -320,8 +320,9 @@ payment. Before you build those `outputs`, corroborate the offer on-chain with
 `await cairn.verifyOfferForFill(offerId, servedOffer, { pay, plannedOutputs, me, tip })`. It merkle-proves the offer's
 Propose into the PoW-verified header chain (from the pinned SPV checkpoint), binds the record to its on-chain
 commitment, derives the payment recipient + seller from the offer's on-chain author (the funding input's
-prevout owner, accepted only when the Propose body carries that owner's signature, which the merkle root does
-not commit: a body served without it has no author yet and answers transiently), and, when you pass the resolver-served `offer`, binds its
+prevout owner as csd-crypto `recordAuthor` reads it, accepted only when the Propose body carries that owner's
+signature, which the merkle root does not commit: a body served without it has no author yet and answers
+transiently), and, when you pass the resolver-served `offer`, binds its
 payto/seller + fee/rebate/partial terms to the proven ones. It refuses an offer under the creation rules
 cairnx-core `provenOfferRefusal` covers (a Propose outside the `cairnx:v1` settlement domain, a treasury payee,
 an expiry already past when it was mined, and the height-gated record rules such as the v1.3 ban on open
@@ -554,8 +555,8 @@ safe       = ALPHA / DIGIT / "-" / "_" / "~"
 
 - The SDK is **0.x**: minor versions may change the API until 1.0 (semver: 0.y.z makes no
   compatibility promise). Read the changelog before upgrading.
-- **In apps: pin exactly** (`"@inversealtruism/cairn-sdk": "0.9.3"`) and commit your lockfile.
-  **In libraries that depend on the SDK: use a range** (`^0.9.3`; on 0.x a caret stays inside one minor) to avoid duplicate installs.
+- **In apps: pin exactly** (`"@inversealtruism/cairn-sdk": "0.9.4"`) and commit your lockfile.
+  **In libraries that depend on the SDK: use a range** (`^0.9.4`; on 0.x a caret stays inside one minor) to avoid duplicate installs.
 - The low-level **`@inversealtruism/csd-*` packages are versioned independently**, so their numbers differ.
   If you depend on more than one, pin each exactly and make sure your lockfile resolves a single
   `@inversealtruism/csd-codec` and a single `@inversealtruism/csd-crypto` (a codec that *signs* must be the
