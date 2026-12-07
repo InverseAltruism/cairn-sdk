@@ -5,6 +5,7 @@
 // derived); each served-field lie (payto / seller / feeBps / spurious min) is REFUSED; and a below-checkpoint /
 // unprovable-author view fails SOFT (transient), never a hard decline. Pure unit test, no network.
 import { readFileSync } from "node:fs";
+import { SCRIPTSIG_NEW_BYTES, SCRIPTSIG_NEW_TAG } from "@inversealtruism/csd-codec";
 import { addrFromPriv, signDigest, buildScriptSig } from "@inversealtruism/csd-crypto";
 import { provenOfferTerms, epochOf, LEGACY_HOLD_SUNSET_HEIGHT } from "@inversealtruism/cairnx-core";
 import { txid, sighash, canonicalJson, payloadHash, rpcTxToTx, merkleRoot } from "../src/chain.js";
@@ -233,7 +234,7 @@ await ok("fillEndorsement: a token want is NOT-ENDORSABLE (honest non-endorsemen
     const r = await preverifyOffer({ light: mockLight(tx.json, tx.phash), client: noSrc, offerId: tx.id, servedOffer: servedFor({ id: tx.id }) });
     return r.ok === false && r.transient === true;
   });
-  await ok("[author = csd-crypto authorOf] only the funding output's owner, signing this Propose, is the author; any other body fails SOFT", async () => {
+  await ok("[author = csd-crypto recordAuthor] only the funding output's owner, signing this Propose, is the author; any other body fails SOFT", async () => {
     const withSig = (scriptSig: string) => ({ ...tx.json, inputs: [{ ...tx.json.inputs[0]!, script_sig: scriptSig }] });
     const signedBy = (key: string) => { const { sig64, pub33 } = signDigest(sighash(rpcTxToTx(tx.json)), key); return buildScriptSig(sig64, pub33); };
     const verdict = async (json: object, client: { tx(id: string): Promise<unknown> } = mockClient) => {
@@ -860,6 +861,32 @@ console.log("\nP75-5 fill-surface guards:");
         r.ok === false && r.transient === true && tipReads(during) === 1 && seedReads(during) === 0);
     }
   }
+}
+
+// Plan 94 3.2: the author is csd-crypto recordAuthor's with H null, so input 0 must carry the coin owner's signature at
+// every height. Through the facade, in the call shape production sends: the owner-signed offer verifies, and a
+// new-form area (no curve key), an empty area or another key's signature answers transiently, never with an author.
+console.log("\nrecordAuthor, H null (verifyOfferForFill):");
+{
+  const rec = { v: 1, t: "offer", give: { ticker: "AAA", amount: "10" }, want: { value: "500000000", payto: SELLER } };
+  const tx = proposeTx(SELLER_KEY, rec, 10);
+  const withSig = (scriptSig: string) => ({ ...tx.json, inputs: [{ ...tx.json.inputs[0]!, script_sig: scriptSig }] });
+  // The new form's size and tag with filler bytes.
+  const newForm = "0x" + SCRIPTSIG_NEW_TAG.toString(16).padStart(2, "0") + "ab".repeat(SCRIPTSIG_NEW_BYTES - 1);
+  const attackerSig = (() => { const { sig64, pub33 } = signDigest(sighash(rpcTxToTx(tx.json)), ATTACKER_KEY); return buildScriptSig(sig64, pub33); })();
+  const check = (json: object) => {
+    const cairn = new Cairn({ baseUrls: { cairn: "https://example.test" } });
+    (cairn as unknown as { chain: unknown }).chain = { client: mockClient };
+    (cairn as unknown as { seededSpvLight: unknown }).seededSpvLight = async () => ({ ...mockLight(json, tx.phash), baseHeight: H, chain: [] });
+    return cairn.verifyOfferForFill(tx.id, servedFor({ id: tx.id }), { pay: "500000000" });
+  };
+  await ok("[facade, honest] the owner-signed offer verifies with the coin's owner as seller and a proven plan", async () => {
+    const r = await check(tx.json);
+    return r.ok === true && r.seller === SELLER && Array.isArray(r.outputPlan);
+  });
+  await ok("[facade] a new-form, empty or re-signed input 0 has no author: transient, never ok", async () =>
+    (await Promise.all([newForm, "0x", attackerSig].map((ss) => check(withSig(ss)))))
+      .every((r) => r.ok === false && r.transient === true && /prove the offer's on-chain author/.test(r.reason ?? "")));
 }
 
 console.log(`\nfillverify (F13): ${pass} passed, ${fail} failed`);

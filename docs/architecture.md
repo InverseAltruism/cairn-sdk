@@ -96,6 +96,11 @@ self-hosted setups. The chain is the only source of truth; every read carries an
   `fillTargetId`, `offerExpiryHeightOf` and `offerFillTooLate` from cairnx-core, with no local copies. The
   ProvenOfferTerms interface and producer are single-sourced and corpus-equivalence-pinned by
   `test/proven-terms-corpus.test.ts`.
+- The offer's author (the seller and the default payee) is csd-crypto's `recordAuthor` over the proven Propose, the
+  source tx of the coin its input 0 spends and `{ height: the inclusion height, pqHeight: null }`: input 0 must also
+  carry the owner's signature, at every height. A missing author is transient, never a refusal. There is no fork
+  height setting yet: the pinned csd-crypto takes the coin alone from any H, 0 included, and the setting comes with the
+  csd-crypto whose rule checks the new form's shape and refuses 0.
 - `preverifyOffer` judges a fill over the proven record plus the served running state (status, a partial offer's paid
   and delivered, the claim or reservation). A served status other than open refuses; a partial offer is never sized,
   but a pay `previewFill` says delivers nothing refuses; `me` and `tip` add `fillEndorsement`, `offerFillTooLate` and

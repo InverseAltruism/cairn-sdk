@@ -9,39 +9,39 @@ importers:
   .:
     dependencies:
       '@inversealtruism/cairnx-api':
-        specifier: 1.0.1
-        version: 1.0.1(@inversealtruism/cairnx-core@0.2.11)
+        specifier: 1.0.2
+        version: 1.0.2(@inversealtruism/cairnx-core@0.2.12)
       '@inversealtruism/cairnx-core':
-        specifier: 0.2.11
-        version: 0.2.11
+        specifier: 0.2.12
+        version: 0.2.12
       '@inversealtruism/csd-client':
-        specifier: 0.1.21
-        version: 0.1.21
-      '@inversealtruism/csd-codec':
-        specifier: 0.1.19
-        version: 0.1.19
-      '@inversealtruism/csd-crypto':
         specifier: 0.1.22
         version: 0.1.22
+      '@inversealtruism/csd-codec':
+        specifier: 0.1.20
+        version: 0.1.20
+      '@inversealtruism/csd-crypto':
+        specifier: 0.1.23
+        version: 0.1.23
       '@inversealtruism/csd-light':
-        specifier: 0.1.28
-        version: 0.1.28
+        specifier: 0.1.29
+        version: 0.1.29
       '@inversealtruism/csd-tx':
-        specifier: 0.1.25
-        version: 0.1.25
+        specifier: 0.1.26
+        version: 0.1.26
     devDependencies:
       '@biomejs/biome':
         specifier: 2.5.15
         version: 2.5.15
       '@inversealtruism/cairnx-replica':
-        specifier: 0.2.3
-        version: 0.2.3(@inversealtruism/cairnx-core@0.2.11)
+        specifier: 0.2.4
+        version: 0.2.4(@inversealtruism/cairnx-core@0.2.12)
       '@inversealtruism/csd-anchors':
         specifier: 0.1.2
         version: 0.1.2
       '@inversealtruism/csd-siwc':
-        specifier: 0.1.23
-        version: 0.1.23
+        specifier: 0.1.24
+        version: 0.1.24
       '@types/node':
         specifier: 22.19.20
         version: 22.19.20
@@ -432,49 +432,49 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@inversealtruism/cairnx-api@1.0.1':
-    resolution: {integrity: sha512-BG5V7VCapqKTztEjUNEfLMSDN+Bm1V8VsZrAh4QhvM3v5AZa2j+JJOlwKfKPjM7LkWXN3r58kaE6ug6gIPxqnw==}
+  '@inversealtruism/cairnx-api@1.0.2':
+    resolution: {integrity: sha512-rmi/O96RXiy8ap+xFTLe2U4ufAkd5Xd5JQXxISvGHBC6ZGdtagt0p36C4Ut9zh02W2ASkmAWM9GWm6urkbgREw==}
     engines: {node: '>=18'}
     peerDependencies:
-      '@inversealtruism/cairnx-core': 0.2.11
+      '@inversealtruism/cairnx-core': 0.2.12
 
-  '@inversealtruism/cairnx-core@0.2.11':
-    resolution: {integrity: sha512-hFwNhZGEF/uid7MkKQGHj8wH0trGngF0I1dLVLsWp8zH+JMnzT+M/7WwJiREoqgOu0UIAJuJU9Sf/8gE2kS7nw==}
+  '@inversealtruism/cairnx-core@0.2.12':
+    resolution: {integrity: sha512-eliTpDJ+QumQw8LsESOLEPqT9mvOGbZZoTgpMaj0r/MOQ6AJNDK3v4wg6vj0nczEbOUnvFD0XRk5YAHADvFvfA==}
     engines: {node: '>=18'}
 
-  '@inversealtruism/cairnx-replica@0.2.3':
-    resolution: {integrity: sha512-PIgvBOg/Ntx06/UcGv4g1POs0J2CX0FP88pmeQrksiLbYHy/bP+pFdQ4PKyODKQdUS3o1LMmN3fO1uRyllDiRQ==}
+  '@inversealtruism/cairnx-replica@0.2.4':
+    resolution: {integrity: sha512-pNOUPlJ+NfBQS1nyLEs9bAunbJ65pgS+gHHQJcY18vf8zjg/Lv9K1vLLI17tc4g4TNfoTRN4dsM214mvcr+l/Q==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
-      '@inversealtruism/cairnx-core': 0.2.11
+      '@inversealtruism/cairnx-core': 0.2.12
 
   '@inversealtruism/csd-anchors@0.1.2':
     resolution: {integrity: sha512-2yO15kNi1t2JLCecoJ/DdHb+5q3NpUeDKGISNofFRqlwczsGT+KaYCVYUElN95xzAmG58MULNFcDmUZkMOzBmA==}
     engines: {node: '>=18'}
 
-  '@inversealtruism/csd-client@0.1.21':
-    resolution: {integrity: sha512-2B0tfb2lY01VLqlyCAIFJrchbB1ZvOcdjgc9vjJIH9snwSq3uZqKsu+rNqYf4KBovhhJmdAALj6neV2P34BrhA==}
+  '@inversealtruism/csd-client@0.1.22':
+    resolution: {integrity: sha512-T7OczpIAvy7A5BwaUeEBX8v48Swv6O1mnET/WpPBvwcVeI0Pr2ayPrgZ+/5vCXTOpxw3glP7ausEY8mBkuF8DQ==}
     engines: {node: '>=22'}
 
-  '@inversealtruism/csd-codec@0.1.19':
-    resolution: {integrity: sha512-AvvZd3PpiCB0gzEFeZI8PX/OSlnF7wgRs3Mp11rW2AKZSnVWh5BcrYRv/ktC3SnQMmZDrvmjt7dRGIXBtcveGg==}
+  '@inversealtruism/csd-codec@0.1.20':
+    resolution: {integrity: sha512-BcbZqKA3y6Hlpt1Msdp6GoLoXoJveVGD2C9ySzyiM0h2XlZlDC704OUPMcEqB9hu+tQDb4RNGiZsx/Dhu1Y+lQ==}
     engines: {node: '>=18'}
 
-  '@inversealtruism/csd-crypto@0.1.22':
-    resolution: {integrity: sha512-nKJD0vOLlZqjRM3a6A+Wyb+1kpW4FzfO40z3n+WoXRsehHebsUci5fG31R6LYcr/Ms+4jOcf0j8zch22IVzJ/Q==}
+  '@inversealtruism/csd-crypto@0.1.23':
+    resolution: {integrity: sha512-bl0jXE9khwqvZpSoB6/ob6xAmL9C70uxykqlCbEbtCA2B7VolVFYfG8aNOYZs6htnegleLKu2MXhCa6a58dFaQ==}
     engines: {node: '>=18'}
 
-  '@inversealtruism/csd-light@0.1.28':
-    resolution: {integrity: sha512-9Q/3vwJK/dHXo0nD8KUmDVtUk+sujN6p8CXZa5cvR8a0wEwmKaeAZaWzsqwe7nu9PKaje48zYrt4uVTVD9eRXg==}
+  '@inversealtruism/csd-light@0.1.29':
+    resolution: {integrity: sha512-mL5f4s0IxgXK9MZOPfDPNyk/cuMKHu+mXduSQLjfDfDzxTUZAHOQWgYygSSfXF88gtlbFDwg8iBaf8HjIG5y4g==}
     engines: {node: '>=22'}
 
-  '@inversealtruism/csd-siwc@0.1.23':
-    resolution: {integrity: sha512-YepTumf1N3TopFxMVfrjfPeqFdR5VNu3uRp3X0OrvrwL8HVoRnbmziLSRPpdDR0T4vBvh5gosSpP/HHZBnNtQw==}
+  '@inversealtruism/csd-siwc@0.1.24':
+    resolution: {integrity: sha512-gPkITs7rteS1K2LFP881secA+hXqLUfs1N9pA1qyZD2EaCWXg1gblUgUVl3Dyb64YIOn5I5Yz4j9eiEv2ZjLCQ==}
     engines: {node: '>=18'}
 
-  '@inversealtruism/csd-tx@0.1.25':
-    resolution: {integrity: sha512-0WGD0ekaenz9L62mtQb1SBB5JBkMRdCFHouMPa2lmiGQ3WzRK9keDHIJUECazs9AuTzKN6lTMcsBjQgFPTIL2w==}
+  '@inversealtruism/csd-tx@0.1.26':
+    resolution: {integrity: sha512-hvFjLb03MwXX7HPidcY0/sF+C5iA/EoqGOFVMG4nwvcPib4tooxkmhn8RsqGIt8GvWSGdp8Fx0SqGgvTiLdZbA==}
     engines: {node: '>=18'}
 
   '@jridgewell/gen-mapping@0.3.13':
@@ -1053,55 +1053,55 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@inversealtruism/cairnx-api@1.0.1(@inversealtruism/cairnx-core@0.2.11)':
+  '@inversealtruism/cairnx-api@1.0.2(@inversealtruism/cairnx-core@0.2.12)':
     dependencies:
-      '@inversealtruism/cairnx-core': 0.2.11
+      '@inversealtruism/cairnx-core': 0.2.12
       '@noble/hashes': 1.8.0
 
-  '@inversealtruism/cairnx-core@0.2.11':
+  '@inversealtruism/cairnx-core@0.2.12':
     dependencies:
-      '@inversealtruism/csd-codec': 0.1.19
+      '@inversealtruism/csd-codec': 0.1.20
       '@noble/hashes': 1.8.0
 
-  '@inversealtruism/cairnx-replica@0.2.3(@inversealtruism/cairnx-core@0.2.11)':
+  '@inversealtruism/cairnx-replica@0.2.4(@inversealtruism/cairnx-core@0.2.12)':
     dependencies:
-      '@inversealtruism/cairnx-core': 0.2.11
-      '@inversealtruism/csd-client': 0.1.21
-      '@inversealtruism/csd-codec': 0.1.19
-      '@inversealtruism/csd-crypto': 0.1.22
-      '@inversealtruism/csd-light': 0.1.28
+      '@inversealtruism/cairnx-core': 0.2.12
+      '@inversealtruism/csd-client': 0.1.22
+      '@inversealtruism/csd-codec': 0.1.20
+      '@inversealtruism/csd-crypto': 0.1.23
+      '@inversealtruism/csd-light': 0.1.29
 
   '@inversealtruism/csd-anchors@0.1.2': {}
 
-  '@inversealtruism/csd-client@0.1.21':
+  '@inversealtruism/csd-client@0.1.22':
     dependencies:
-      '@inversealtruism/csd-codec': 0.1.19
+      '@inversealtruism/csd-codec': 0.1.20
 
-  '@inversealtruism/csd-codec@0.1.19':
+  '@inversealtruism/csd-codec@0.1.20':
     dependencies:
       '@noble/hashes': 1.8.0
 
-  '@inversealtruism/csd-crypto@0.1.22':
+  '@inversealtruism/csd-crypto@0.1.23':
     dependencies:
-      '@inversealtruism/csd-codec': 0.1.19
+      '@inversealtruism/csd-codec': 0.1.20
       '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
 
-  '@inversealtruism/csd-light@0.1.28':
+  '@inversealtruism/csd-light@0.1.29':
     dependencies:
-      '@inversealtruism/csd-client': 0.1.21
-      '@inversealtruism/csd-codec': 0.1.19
+      '@inversealtruism/csd-client': 0.1.22
+      '@inversealtruism/csd-codec': 0.1.20
 
-  '@inversealtruism/csd-siwc@0.1.23':
+  '@inversealtruism/csd-siwc@0.1.24':
     dependencies:
-      '@inversealtruism/csd-codec': 0.1.19
-      '@inversealtruism/csd-crypto': 0.1.22
+      '@inversealtruism/csd-codec': 0.1.20
+      '@inversealtruism/csd-crypto': 0.1.23
       '@noble/hashes': 1.8.0
 
-  '@inversealtruism/csd-tx@0.1.25':
+  '@inversealtruism/csd-tx@0.1.26':
     dependencies:
-      '@inversealtruism/csd-codec': 0.1.19
-      '@inversealtruism/csd-crypto': 0.1.22
+      '@inversealtruism/csd-codec': 0.1.20
+      '@inversealtruism/csd-crypto': 0.1.23
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
