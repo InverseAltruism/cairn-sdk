@@ -252,6 +252,16 @@ await ok("fillEndorsement: a token want is NOT-ENDORSABLE (honest non-endorsemen
     ];
     return got[0] === `ok:${SELLER}` && got.slice(1).every((v) => v === "soft");
   });
+  await ok("[author from H] a named H reaches recordAuthor: an unsigned new-form input 0 names the coin's owner from H; with H null it fails SOFT", async () => {
+    const newForm = { ...tx.json, inputs: [{ ...tx.json.inputs[0]!, script_sig: "0x01" + "ab".repeat(7888) }] };
+    const at = async (pqHeight?: number | null) => {
+      const r = await preverifyOffer({ light: mockLight(newForm, tx.phash), client: mockClient, offerId: tx.id, ...(pqHeight === undefined ? {} : { pqHeight }) });
+      return r.ok ? `ok:${r.seller}` : r.transient ? "soft" : `refused:${r.reason}`;
+    };
+    const honest = await preverifyOffer({ light: mockLight(tx.json, tx.phash), client: mockClient, offerId: tx.id, pqHeight: H });
+    return await at(H) === `ok:${SELLER}` && await at(H + 1) === "soft" && await at(null) === "soft" && await at() === "soft"
+      && honest.ok === true && honest.seller === SELLER;   // HAPPY PATH: an old-form signed offer from H still names its seller
+  });
   await ok("[commitment mismatch] a served appPayloadHash that the record does not hash to is REFUSED (unverified)", async () => {
     const r = await preverifyOffer({ light: mockLight(tx.json, "0x" + "de".repeat(32)), client: mockClient, offerId: tx.id });
     return r.ok === false && r.trust === "unverified";

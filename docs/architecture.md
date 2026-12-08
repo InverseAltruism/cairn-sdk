@@ -33,7 +33,8 @@ contract couplings and the integration notes. `AGENTS.md` keeps the rules; this 
   `scripts/check-consumer-types.mjs` leaves `./replica` out of the node16 CommonJS consumer (TS1479 by TypeScript's
   rule) and checks it under node20 CommonJS, Node 22.12's `require()` of ES modules.
 - `csdlink.ts`: `web+csd:` links (parse, format, the https page beside a link); names checked with cairnx-core `isName`, no I/O.
-- `chain.ts`: tip/utxos/submit/light(); Chain.send() = key-backed send via buildSendVerified + verifyInputValues
+- `chain.ts`: tip/utxos/submit/light(); Chain.send() = key-backed send via buildSendVerified + verifyInputValues,
+  built for the block after the tip once H is named (the tip is read only then)
   (fail-closed). It reads the submit with `classifySubmit` and throws SubmitInFlightError with the signed txid and
   the signed tx as `nodeJson` for a duplicate or an outcome without a verdict, a final CairnError `SUBMIT_REJECTED`
   for HTTP 400, 413 or 429 (answered before forwarding by cairn-substrate.com, 400 and 429, and by nginx or
@@ -97,10 +98,9 @@ self-hosted setups. The chain is the only source of truth; every read carries an
   ProvenOfferTerms interface and producer are single-sourced and corpus-equivalence-pinned by
   `test/proven-terms-corpus.test.ts`.
 - The offer's author (the seller and the default payee) is csd-crypto's `recordAuthor` over the proven Propose, the
-  source tx of the coin its input 0 spends and `{ height: the inclusion height, pqHeight: null }`: input 0 must also
-  carry the owner's signature, at every height. A missing author is transient, never a refusal. There is no fork
-  height setting yet: the pinned csd-crypto takes the coin alone from any H, 0 included, and the setting comes with the
-  csd-crypto whose rule checks the new form's shape and refuses 0.
+  source tx of the coin its input 0 spends and `{ height: the inclusion height, pqHeight }`, H from `preverifyOffer`'s
+  `pqHeight` or csd-codec `PQ_HEIGHT`: below H, and while H is null, input 0 must also carry the owner's signature;
+  from H the coin alone names the author only for a new-form input 0. A missing author is transient, never a refusal.
 - `preverifyOffer` judges a fill over the proven record plus the served running state (status, a partial offer's paid
   and delivered, the claim or reservation). A served status other than open refuses; a partial offer is never sized,
   but a pay `previewFill` says delivers nothing refuses; `me` and `tip` add `fillEndorsement`, `offerFillTooLate` and

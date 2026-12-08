@@ -220,7 +220,7 @@ app reads one vocabulary: each answer's `level`, `proof` and `vouch`, and the co
 dependency, installed by an app that imports this entry, with the cairnx-core this SDK pins:
 
 ```bash
-npm i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica@0.2.4 @inversealtruism/cairnx-core@0.2.12 @inversealtruism/cairnx-pin@0.1.1
+npm i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica@0.2.6 @inversealtruism/cairnx-core@0.2.14 @inversealtruism/cairnx-pin@0.1.1
 ```
 
 A name at level 3 from the release's pin and the hosted blocks above it, in a page:
@@ -240,7 +240,7 @@ await replica.close();
 Without a witness on another origin no answer is verified (`NOT_WITNESSED`): pass `witness`, one's own node through
 `nodeWitness`, to `hosted`.
 
-This release pins cairnx-replica 0.2.4. Note codes are an open set from 0.2.0: a minor version may add one,
+This release pins cairnx-replica 0.2.6. Note codes are an open set from 0.2.0: a minor version may add one,
 and the replica's README says to read a note it does not know as one that withholds nothing. 0.2.0 adds
 `SOURCE_FAILING` (the source's steps have failed, none settling, for more than `FAILING_MS`, 30 minutes) and exports
 `FAILING_MS`, `READ_ADVANCE_MS`, `STALE_MAX_MS` and `heldReplay` from this entry. Code that lists every
@@ -443,14 +443,16 @@ codes of [Links](#links-webcsd), and every wallet code below.
 > **Canonical error contract:** the wallet repo's `WALLET-ERROR-CODES.md` (cairn-wallet) is the
 > source of truth. `mapProviderError` and the write wrappers keep the wallet's code on the error (except
 > `UNKNOWN_KIND`, which throws `UnsupportedMethodError` with `UNSUPPORTED_METHOD`, and `APPROVAL_CLOSED`, which
-> throws `UserRejectedError` with `USER_REJECTED`) and classify every code listed there as of wallet 0.3.5 except
+> throws `UserRejectedError` with `USER_REJECTED`) and classify every code listed there as of wallet 0.3.7 except
 > `RESERVATION_UNCONFIRMED`, which the wallet returns to its approval window only: retryable (`VERIFY_UNAVAILABLE`, `OFFER_UNKNOWN`, `REVIEW_REQUIRED`,
 > `SEAL_NOT_MINED`, and `WALLET_UNAVAILABLE` on `connect` and `getAddress`: nothing was sent), in flight
 > (`SUBMIT_MAYBE_INFLIGHT`, `SUBMIT_DUPLICATE`, and `WALLET_UNAVAILABLE` on a write method: `send`,
 > `fillOffer`, `propose`, `attest`, `sealClaim`, `revealClaim`), and final (every other code, including
 > `OFFER_SOURCE_CONFLICT`, `FILL_LEGACY_SUNSET`, `VERIFY_HORIZON`, `VERIFY_UNREPRESENTABLE`,
-> `RESERVATION_DENIED`, `RPC_BLOCK_MISMATCH`, `FILL_IN_PROGRESS`, `SEAL_UNKNOWN` and `FILL_ALREADY_SENT`;
-> `retryable: false`). `SEAL_UNKNOWN`: `revealClaim` named a txid this account holds no sealed claim for; reveal
+> `RESERVATION_DENIED`, `RPC_BLOCK_MISMATCH`, `FILL_IN_PROGRESS`, `SEAL_UNKNOWN`, `FILL_ALREADY_SENT` and
+> `KEY_RECORD_REFUSED`; `retryable: false`). `KEY_RECORD_REFUSED` (since wallet 0.3.7): a `propose` or `sealClaim`
+> in the domain `csd.key`, which holds key records; the wallet signs none for a page and refuses it before it is
+> queued. `SEAL_UNKNOWN`: `revealClaim` named a txid this account holds no sealed claim for; reveal
 > from the account that sealed it. The wallet sends that code since 0.3.4; 0.3.3 sends the same
 > refusal without a code, which reads `UNKNOWN`. `FILL_ALREADY_SENT` (since wallet 0.3.4): this
 > account's earlier fill of the same offer or reservation was sent less than 30 minutes ago and is not seen

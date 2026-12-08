@@ -80,6 +80,7 @@ import { CsdClient, verifyInputValues } from "@inversealtruism/csd-client";
 import { LightClient } from "@inversealtruism/csd-light";
 import { buildSendVerified, type Utxo, type BuildResult } from "@inversealtruism/csd-tx";
 import { addrFromPriv } from "@inversealtruism/csd-crypto";
+import { PQ_HEIGHT } from "@inversealtruism/csd-codec";
 import type { RpcSubmit } from "@inversealtruism/csd-client";
 import { CairnError, SubmitInFlightError } from "./errors.js";
 import type { FetchLike } from "./http.js";
@@ -139,13 +140,22 @@ export class Chain {
    * verdict came (no answer, a timeout, a 5xx, another status, a 2xx body without the node's `ok`, the node's
    * "submit validation did not finish", whose check may have admitted the transaction). Check the
    * txid before resending, and resend that `nodeJson` with `submit` rather than a new send.
+   *
+   * `pqHeight` is H, the fork height (csd-codec `PQ_HEIGHT` when omitted, null while unnamed). While H is null the
+   * send is as before; once H is named the transaction is built for the block after the node's tip, under the rules
+   * of that block (csd-tx), and the tip is read beside the coins.
    */
-  async send(p: { priv: string; outputs: { to: string; value: number }[]; fee: number; maxFee?: number; broadcast?: boolean }): Promise<BuildResult & { submitResult?: RpcSubmit }> {
+  async send(p: { priv: string; outputs: { to: string; value: number }[]; fee: number; maxFee?: number; broadcast?: boolean; pqHeight?: number | null }): Promise<BuildResult & { submitResult?: RpcSubmit }> {
     const from = addrFromPriv(p.priv);
-    const u = await this.client.utxos(from);
+    const h = p.pqHeight === undefined ? PQ_HEIGHT : p.pqHeight;
+    const [u, height] = await Promise.all([
+      this.client.utxos(from),
+      h === null ? undefined : this.client.tip().then((t) => t.height + 1),
+    ]);
     const built = await buildSendVerified({
       outputs: p.outputs, fee: p.fee, utxos: u.utxos as Utxo[], priv: p.priv, maxFee: p.maxFee,
       verify: (inputs) => verifyInputValues(this.client, inputs),
+      height, pqHeight: h,
     });
     if (!built.ok || p.broadcast === false) return built;
     let submitResult: RpcSubmit | undefined;
