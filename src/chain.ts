@@ -33,8 +33,9 @@ export {
   buildAttest,
   buildProposeVerified,
   buildAttestVerified,
+  curveSigner,
 } from "@inversealtruism/csd-tx";
-export type { Utxo, Selection, Signed, BuildResult, InputVerifier } from "@inversealtruism/csd-tx";
+export type { Utxo, Selection, Signed, BuildResult, InputVerifier, SignWith, TxSigner } from "@inversealtruism/csd-tx";
 
 // Codec: canonical content hashing, tx/header serialization, merkle proof verification.
 export {
@@ -78,7 +79,7 @@ export type { VerifiedHeader, InclusionResult, ReorgResult, TrustLevel } from "@
 
 import { CsdClient, verifyInputValues } from "@inversealtruism/csd-client";
 import { LightClient } from "@inversealtruism/csd-light";
-import { buildSendVerified, type Utxo, type BuildResult } from "@inversealtruism/csd-tx";
+import { buildSendVerified, type Utxo, type BuildResult, type SignWith } from "@inversealtruism/csd-tx";
 import { addrFromPriv } from "@inversealtruism/csd-crypto";
 import { PQ_HEIGHT } from "@inversealtruism/csd-codec";
 import type { RpcSubmit } from "@inversealtruism/csd-client";
@@ -141,19 +142,23 @@ export class Chain {
    * "submit validation did not finish", whose check may have admitted the transaction). Check the
    * txid before resending, and resend that `nodeJson` with `submit` rather than a new send.
    *
-   * `pqHeight` is H, the fork height (csd-codec `PQ_HEIGHT` when omitted, null while unnamed). While H is null the
-   * send is as before; once H is named the transaction is built for the block after the node's tip, under the rules
-   * of that block (csd-tx), and the tip is read beside the coins.
+   * Signs with `priv` or with `signer` (csd-tx's TxSigner, whose `addr` pays and takes the change), exactly one.
+   * `height` is the block the transaction is built for and `pqHeight` H, the fork height (csd-codec `PQ_HEIGHT` when
+   * omitted, null while unnamed). While H is null the send is as before and no tip is read; once H is named and no
+   * `height` is given, the block after the node's tip, read beside the coins, under that block's rules (csd-tx).
    */
-  async send(p: { priv: string; outputs: { to: string; value: number }[]; fee: number; maxFee?: number; broadcast?: boolean; pqHeight?: number | null }): Promise<BuildResult & { submitResult?: RpcSubmit }> {
-    const from = addrFromPriv(p.priv);
+  async send(p: SignWith & { outputs: { to: string; value: number }[]; fee: number; maxFee?: number; broadcast?: boolean; height?: number; pqHeight?: number | null }): Promise<BuildResult & { submitResult?: RpcSubmit }> {
+    const by: SignWith | null = p.priv !== undefined && p.signer === undefined ? { priv: p.priv }
+      : p.signer !== undefined && p.priv === undefined ? { signer: p.signer } : null;
+    if (!by) return { ok: false, error: "give priv or signer, exactly one of the two; nothing was signed" };
+    const from = by.signer ? by.signer.addr : addrFromPriv(by.priv);
     const h = p.pqHeight === undefined ? PQ_HEIGHT : p.pqHeight;
     const [u, height] = await Promise.all([
       this.client.utxos(from),
-      h === null ? undefined : this.client.tip().then((t) => t.height + 1),
+      p.height !== undefined || h === null ? p.height : this.client.tip().then((t) => t.height + 1),
     ]);
     const built = await buildSendVerified({
-      outputs: p.outputs, fee: p.fee, utxos: u.utxos as Utxo[], priv: p.priv, maxFee: p.maxFee,
+      outputs: p.outputs, fee: p.fee, utxos: u.utxos as Utxo[], ...by, maxFee: p.maxFee,
       verify: (inputs) => verifyInputValues(this.client, inputs),
       height, pqHeight: h,
     });

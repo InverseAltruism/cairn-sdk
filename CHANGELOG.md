@@ -26,6 +26,11 @@ while H is unset. The default SPV checkpoint does not move (csd-anchors stays at
 - `chain.send` builds for the block after the node's tip once H is named, under that block's rules (csd-tx 0.1.28:
   the fee floor, the smallest output and the reward wait from H), and takes `pqHeight` to name H itself. While H is
   null it reads no tip and signs the same bytes as 0.9.3 (5,000 random sends compared, all identical).
+- `chain.send` takes `signer` (csd-tx's `TxSigner`, whose `addr` pays) in place of `priv`, exactly one of the two,
+  and `height`, the block it builds for; the `/chain` entry exports csd-tx's `curveSigner` and the `SignWith` and
+  `TxSigner` types. With both or neither of `priv` and `signer` it signs nothing and reads nothing. `fee` stays
+  required. `examples/node-signer.mjs` builds for the next block once H is named and defaults a record's fee to
+  cairnx-core's `CONVENTION_MIN_FEE_PROPOSE` and `CONVENTION_MIN_FEE_ATTEST` (the same values as before).
 - `@inversealtruism/cairnx-api` 1.0.4, `cairnx-core` 0.2.14, `csd-client` 0.1.24, `csd-codec` 0.1.22, `csd-crypto`
   0.1.25, `csd-light` 0.1.31, `csd-tx` 0.1.28, exact; dev `csd-siwc` 0.1.26. The builders this package re-exports keep
   at least one base unit of change when no output is asked for and refuse a transaction with no outputs, which the

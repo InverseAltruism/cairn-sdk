@@ -117,6 +117,26 @@ console.log("Chain.send builds for the next block under H:");
   ok("H unnamed: no /tip read, and the same signed bytes as an explicit null", tips(unnamed.seen) === 0 && a.ok === true && JSON.stringify(a.nodeJson) === JSON.stringify(b.nodeJson));
 }
 
+console.log("Chain.send signs with priv or a signer, and takes the caller's height:");
+{
+  const { curveSigner } = await import("../src/chain.js");
+  const base = { outputs: [{ to: TO, value: 100_000_000 }], fee: 1_000_000, broadcast: false };
+  const one = rpc(REAL, accepted);
+  const byKey = await one.chain.send({ ...base, priv: PRIV });
+  const bySigner = await one.chain.send({ ...base, signer: curveSigner(PRIV) });
+  ok("HAPPY PATH: a signer (csd-tx curveSigner of the key) signs the bytes priv signs", byKey.ok === true && bySigner.ok === true && JSON.stringify(bySigner.nodeJson) === JSON.stringify(byKey.nodeJson));
+  const none = rpc(REAL, accepted);
+  const both = await none.chain.send({ ...base, priv: PRIV, signer: curveSigner(PRIV) } as never);
+  const neither = await none.chain.send({ ...base } as never);
+  ok("priv and signer together, or neither, sign nothing and read nothing",
+    both.ok === false && neither.ok === false && /exactly one/.test(both.error ?? "") && none.seen.length === 0);
+  const given = rpc(REAL, accepted);
+  const at = await given.chain.send({ ...base, priv: PRIV, outputs: [{ to: TO, value: 5_000 }], pqHeight: 50, height: 49 });
+  const from = await given.chain.send({ ...base, priv: PRIV, outputs: [{ to: TO, value: 5_000 }], pqHeight: 50, height: 50 });
+  ok("a height the caller gives is used and no tip is read: below H the small output builds, at H it is refused",
+    at.ok === true && from.ok === false && /an output of 5000 base units/.test(from.error ?? "") && !given.seen.some((x) => x.endsWith("/tip")));
+}
+
 console.log("Chain.send reads the submit through classifySubmit:");
 const j200 = (text: string) => () => new Response(text, { status: 200, headers: { "content-type": "application/json" } });
 {

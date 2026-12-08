@@ -127,9 +127,10 @@ cairn-sdk 0.9.4:
   author is the owner of the coin input 0 spends when input 0 carries that owner's signature. From H the coin's
   owner is the author without a signature check only when input 0 carries the new form (7,889 bytes, the first byte
   1); an input 0 in the old 99-byte form still needs the owner's curve signature.
-- `chain.send` builds for the block after the node's tip once H is named (`pqHeight`, csd-codec `PQ_HEIGHT` by
-  default), under that block's rules: the fee floor, the smallest output and the reward wait from H. While H is unset
-  it reads no tip and signs the bytes 0.9.3 signed.
+- `chain.send` builds for the `height` you give or, once H is named (`pqHeight`, csd-codec `PQ_HEIGHT` by default),
+  the block after the node's tip, under that block's rules (the fee floor, the smallest output and the reward wait
+  from H). It signs with a key or with a `signer` such as csd-slh's `slhTxSigner`. While H is unset and no height is
+  given it reads no tip and signs the bytes 0.9.3 signed.
 - The builders it re-exports (csd-tx 0.1.28) know the floors of H. Each takes `height`, the block it builds for, and
   `pqHeight`; with H named and no height they refuse. They take the caller's fee for a record and do not add the
   CairnX minimum.

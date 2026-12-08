@@ -70,8 +70,8 @@ follows, and says whether the sample ran against that wallet for the release.
    to itself and shows every output and the fee.
 7. A token send: build the record with cairnx-core `transfer({ ticker, to, amount, ts })` (amount in the token's
    base units) and anchor it with `wallet.propose({ domain: DOMAIN, payloadHash, uri, expiresEpoch })`, where
-   `DOMAIN` is cairnx-core's `cairnx:v1`. With no `fee` the wallet signs its Propose fee floor (`MIN_FEE_PROPOSE`,
-   25,000,000 base units). The sample sets `expiresEpoch` to the current epoch plus 720, the window the wallet's
+   `DOMAIN` is cairnx-core's `cairnx:v1`. With no `fee` the wallet signs 25,000,000 base units, the CairnX minimum for a
+   Propose (cairnx-core `CONVENTION_MIN_FEE_PROPOSE`), which a CairnX record pays at every height. The sample sets `expiresEpoch` to the current epoch plus 720, the window the wallet's
    own token transfer uses (about 30 days: an epoch is 30 blocks at a 120 s target). The approval window shows a
    CairnX token transfer; the balance changes once the resolver reads the block that mines it.
 8. Failures: branch on `errorCode(e)`, never on the message. `NOT_INSTALLED`, `USER_REJECTED` (also when the

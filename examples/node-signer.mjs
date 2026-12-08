@@ -8,11 +8,12 @@
 //
 // SECURITY: this holds a private key in process: only for keys you own (treasury bots,
 // CI, indexers), never for end users. End users always sign in their wallet.
-// Install: @inversealtruism/cairn-sdk and @inversealtruism/csd-codec (the fee floors; cairn-sdk depends on it, but
-// an app that imports it must declare it).
+// Install: @inversealtruism/cairn-sdk, @inversealtruism/cairnx-core (the CairnX convention's record fees) and
+// @inversealtruism/csd-codec (the fork height); cairn-sdk depends on both, but an app that imports them must declare them.
 // chain primitives live under the /chain subpath (tree-shakeable away from browser dApps)
 import { buildProposeVerified, buildAttestVerified, buildSendVerified, classifySubmit, verifyInputValues, addrFromPriv } from "@inversealtruism/cairn-sdk/chain";
-import { MIN_FEE_ATTEST, MIN_FEE_PROPOSE } from "@inversealtruism/csd-codec";
+import { CONVENTION_MIN_FEE_ATTEST, CONVENTION_MIN_FEE_PROPOSE } from "@inversealtruism/cairnx-core";
+import { PQ_HEIGHT } from "@inversealtruism/csd-codec";
 
 /**
  * Build a CairnProvider that signs with `priv` and submits through `cairn.chain`.
@@ -39,6 +40,10 @@ export function makeKeyWallet(priv, cairn) {
   async function spendable() {
     const r = await cairn.chain.utxos(addr);
     return (r.utxos || []).map((u) => ({ txid: u.txid, vout: u.vout, value: u.value, confirmations: u.confirmations, coinbase: u.coinbase }));
+  }
+  // The block a transaction is built for: the one after the tip, read only once a release names the fork height H.
+  async function at() {
+    return PQ_HEIGHT === null ? {} : { height: (await cairn.chain.tip()).height + 1 };
   }
   // Answers in the wallet's nested SubmitResult shape, so WalletConnection classifies the outcome as it does the
   // wallet's: SUBMIT_MAYBE_INFLIGHT and SUBMIT_DUPLICATE throw SubmitInFlightError (maybeSent, with the txid),
@@ -67,12 +72,13 @@ export function makeKeyWallet(priv, cairn) {
     // Every builder here verifies each selected input's real value from its source tx (verifyInputValues),
     // computes change from the verified total and fails closed, so an RPC that under-reports a coin cannot make
     // the surplus burn as an implicit fee. Never the bare buildPropose, buildAttest or buildSend here.
-    // An omitted fee signs the node's floor, as the browser wallet does.
-    async propose(p) { return submit(await buildProposeVerified({ ...p, fee: p.fee ?? MIN_FEE_PROPOSE, utxos: await spendable(), priv, verify }), "propose"); },
-    async attest(p) { return submit(await buildAttestVerified({ ...p, fee: p.fee ?? MIN_FEE_ATTEST, utxos: await spendable(), priv, verify }), "attest"); },
+    // An omitted fee signs the CairnX convention's minimum, which a CairnX or Uplink record pays at every height (the
+    // node's floor before H, the same value), as the browser wallet does.
+    async propose(p) { return submit(await buildProposeVerified({ ...p, fee: p.fee ?? Number(CONVENTION_MIN_FEE_PROPOSE), utxos: await spendable(), priv, verify, ...(await at()) }), "propose"); },
+    async attest(p) { return submit(await buildAttestVerified({ ...p, fee: p.fee ?? Number(CONVENTION_MIN_FEE_ATTEST), utxos: await spendable(), priv, verify, ...(await at()) }), "attest"); },
     async send(p) {
       const outputs = Array.isArray(p.outputs) ? p.outputs : [{ to: p.to, value: p.amount }];
-      return submit(await buildSendVerified({ outputs, fee: p.fee ?? 1_000_000, utxos: await spendable(), priv, verify }), "send");
+      return submit(await buildSendVerified({ outputs, fee: p.fee ?? 1_000_000, utxos: await spendable(), priv, verify, ...(await at()) }), "send");
     },
     async signIn() { return { ok: false, error: "signIn is not implemented in the node-signer" }; },
     async sealClaim() { return { ok: false, error: "sealClaim is not implemented in the node-signer" }; },

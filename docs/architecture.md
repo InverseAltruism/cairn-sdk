@@ -33,8 +33,9 @@ contract couplings and the integration notes. `AGENTS.md` keeps the rules; this 
   `scripts/check-consumer-types.mjs` leaves `./replica` out of the node16 CommonJS consumer (TS1479 by TypeScript's
   rule) and checks it under node20 CommonJS, Node 22.12's `require()` of ES modules.
 - `csdlink.ts`: `web+csd:` links (parse, format, the https page beside a link); names checked with cairnx-core `isName`, no I/O.
-- `chain.ts`: tip/utxos/submit/light(); Chain.send() = key-backed send via buildSendVerified + verifyInputValues,
-  built for the block after the tip once H is named (the tip is read only then)
+- `chain.ts`: tip/utxos/submit/light(); Chain.send() = send via buildSendVerified + verifyInputValues, signed by `priv`
+  or a csd-tx `signer` (exactly one), built for the caller's `height` or, once H is named, the block after the tip
+  (the tip is read only then)
   (fail-closed). It reads the submit with `classifySubmit` and throws SubmitInFlightError with the signed txid and
   the signed tx as `nodeJson` for a duplicate or an outcome without a verdict, a final CairnError `SUBMIT_REJECTED`
   for HTTP 400, 413 or 429 (answered before forwarding by cairn-substrate.com, 400 and 429, and by nginx or
