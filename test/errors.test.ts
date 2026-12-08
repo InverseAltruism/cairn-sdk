@@ -86,6 +86,14 @@ for (const [code, error] of [["SEAL_UNKNOWN", "no sealed claim for this txid in 
     ok(`${code} -> final, code and message kept, not maybe-sent`, e.code === code && e.retryable === false && e.shortMessage === error && !(e instanceof SubmitInFlightError));
   }
 }
+// KEY_RECORD_REFUSED (wallet 0.3.7): a page's record in csd.key, refused before it is queued; final, code kept.
+{
+  const msg = "the wallet signs no record in the domain csd.key for a page";
+  const e = mapProviderError(msg, "KEY_RECORD_REFUSED");
+  ok("KEY_RECORD_REFUSED -> final, code and message kept, not maybe-sent", e.code === "KEY_RECORD_REFUSED" && e.retryable === false && e.shortMessage === msg && !(e instanceof SubmitInFlightError));
+  const u = mapProviderError("a code a later wallet adds", "SOME_LATER_CODE");
+  ok("HAPPY PATH: a code this release does not list still passes through as sent, final", u.code === "SOME_LATER_CODE" && u.retryable === false);
+}
 ok("wallet 0.3.3's codeless reveal refusal reads UNKNOWN, final (the guide says so)",
   mapSubmitResultError({ ok: false, error: "no sealed claim with that txid in this account" }).code === "UNKNOWN"
   && mapSubmitResultError({ ok: false, error: "no sealed claim with that txid in this account" }).retryable === false);
