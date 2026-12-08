@@ -2,35 +2,70 @@
 
 ## 0.9.4
 
-Wallet contract: as in 0.9.3 (the snapshot files are unchanged). Dependencies move to the csd-sdk packages published
-on 2026-12-07, and the fill check names an offer's author with csd-crypto `recordAuthor`, with no fork height, so the
-rule is 0.9.3's at every height. The default SPV checkpoint does not move (csd-anchors stays at 0.1.2).
+Wallet contract: as in 0.9.3, plus the code `KEY_RECORD_REFUSED` of wallet 0.3.7 (`test/types/wallet-codes.ts` names it).
+Dependencies move to the csd-sdk packages published on 2026-12-08. The fill check and `chain.send` take the fork
+height H from csd-codec `PQ_HEIGHT`, which is null in this release, so every answer and every signed byte is 0.9.3's
+while H is unset. The default SPV checkpoint does not move (csd-anchors stays at 0.1.2).
 
 ### Changed
 
+- From H a CairnX or Uplink record must still pay the CairnX minimum, 0.25 CSD for a Propose and 0.05 CSD for an
+  Attest (cairnx-core 0.2.14, convention section 42), which the node no longer asks for: a fill that pays only the
+  node's price is mined, pays the seller and delivers nothing. The record builders this package re-exports take the
+  caller's fee and do not add it. `docs/POST-QUANTUM.md` names it first among the changes at H.
 - `preverifyOffer` and `verifyOfferForFill` take the offer's author (its seller, and its payee when the record names
-  none) from csd-crypto `recordAuthor(propose, sourceTx, { height, pqHeight: null })`, where `height` is the offer's
-  merkle-proven inclusion height. The rule is 0.9.3's: the owner of the coin input 0 spends, only when input 0 carries
-  that owner's signature; the source tx's txid check is `recordAuthor`'s own. Through `verifyOfferForFill` every
-  verdict is 0.9.3's. A `preverifyOffer` caller with its own light client gets a transient "couldn't prove the
+  none) from csd-crypto `recordAuthor(propose, sourceTx, { height, pqHeight })`, where `height` is the offer's
+  merkle-proven inclusion height and H is csd-codec `PQ_HEIGHT`, or `preverifyOffer`'s new option `pqHeight`. Below
+  H, and while H is null, the rule is 0.9.3's: the owner of the coin input 0 spends, only when input 0 carries that
+  owner's signature; the source tx's txid check is `recordAuthor`'s own. From H the coin's owner is the author
+  without a signature only when input 0 has the new form's shape. Through `verifyOfferForFill` every verdict is
+  0.9.3's while H is null. A `preverifyOffer` caller with its own light client gets a transient "couldn't prove the
   offer's on-chain author" where 0.9.3 answered otherwise for bodies and heights no node serves: an input 0 prevTxid
   not in 0x lowercase hex or a later input whose scriptSig is not hex (0.9.3: ok), and an inclusion height that is
   not a non-negative safe integer (0.9.3: `ok` without the served offer, a refusal with it).
-- No fork height setting: the option to name H, from which the coin's owner alone is the author, comes with a later
-  release.
-- `@inversealtruism/cairnx-api` 1.0.2, `cairnx-core` 0.2.12, `csd-client` 0.1.22, `csd-codec` 0.1.20, `csd-crypto`
-  0.1.23, `csd-light` 0.1.29, `csd-tx` 0.1.26, exact; dev `csd-siwc` 0.1.24. From csd-tx 0.1.26 the builders this
-  package re-exports keep at least one base unit of change when no output is asked for and refuse a transaction with
-  no outputs, which the node refuses at every height.
-- The optional peer `@inversealtruism/cairnx-replica` 0.2.3 to 0.2.4 (and the dev dependency), exact. The browser
-  entry `/replica` re-exports has type declarations byte-identical to 0.2.3's; 0.2.4 binds a record's author with
-  `recordAuthor` and adds `ScanOptions.pqHeight`. An app that imports `/replica` installs cairnx-replica 0.2.4 with
-  cairnx-core 0.2.12.
+- `chain.send` builds for the block after the node's tip once H is named, under that block's rules (csd-tx 0.1.28:
+  the fee floor, the smallest output and the reward wait from H), and takes `pqHeight` to name H itself. While H is
+  null it reads no tip and signs the same bytes as 0.9.3 (5,000 random sends compared, all identical).
+- `chain.send` takes `signer` (csd-tx's `TxSigner`, whose `addr` pays) in place of `priv`, exactly one of the two,
+  and `height`, the block it builds for; the `/chain` entry exports csd-tx's `curveSigner` and the `SignWith` and
+  `TxSigner` types. With both or neither of `priv` and `signer` it signs nothing and reads nothing. `fee` stays
+  required. `examples/node-signer.mjs` builds for the next block once H is named and defaults a record's fee to
+  cairnx-core's `CONVENTION_MIN_FEE_PROPOSE` and `CONVENTION_MIN_FEE_ATTEST` (the same values as before).
+- `@inversealtruism/cairnx-api` 1.0.4, `cairnx-core` 0.2.14, `csd-client` 0.1.24, `csd-codec` 0.1.22, `csd-crypto`
+  0.1.25, `csd-light` 0.1.31, `csd-tx` 0.1.28, exact; dev `csd-siwc` 0.1.26. The builders this package re-exports keep
+  at least one base unit of change when no output is asked for and refuse a transaction with no outputs, which the
+  node refuses at every height; from csd-tx 0.1.28 each takes `height` and `pqHeight` and, with H named and no height,
+  refuses.
+- The optional peer `@inversealtruism/cairnx-replica` 0.2.3 to 0.2.6 (and the dev dependency), exact. The browser
+  entry `/replica` re-exports has type declarations byte-identical to 0.2.4's, and those to 0.2.3's. An app that imports `/replica`
+  installs cairnx-replica 0.2.6 with cairnx-core 0.2.14.
+- `classifySubmit` carries the node's `code` (its name for a refusal: `node_price`, `min_fee`, `min_output`,
+  `duplicate`, `conflict`, or one a later node adds) as `code` on a `rejected` or `duplicate` verdict, as sent. The
+  code `duplicate` reads as `duplicate` whatever the node's words, except "submit validation did not finish", which
+  stays in flight; every other code leaves the verdict as the text gives it. An answer without a code, or with a
+  code that is not a non-empty string, reads as in 0.9.3.
+  `test/fixtures/submit-classify-parity.vectors.json` moves to revision 2 with seven coded answers (98 in all).
+- The wallet code `KEY_RECORD_REFUSED` (wallet 0.3.7: a page's `propose` or `sealClaim` in the domain `csd.key`,
+  refused before it is queued) is named in the SDK's code list; a provider error with it keeps the code, final
+  (`retryable: false`), as every code the SDK does not mark retryable.
+- `revealClaim` with an empty or non-string txid rejects with a `CairnError` coded `BAD_REQUEST` (final), as the wallet
+  refuses a malformed parameter, where it rejected with `UnsupportedMethodError`; the wallet is not asked.
+- `chain.send` answers `ok: false` before any request for a `signer` that is not a TxSigner (no 20-byte `addr` or no
+  `signInputs`) and for a `pqHeight` that is not a height or null; `preverifyOffer` answers such a `pqHeight` as a
+  final `unverified` refusal before any chain read, where it read the chain and answered a retryable miss.
 
 ### Docs and internal
 
-- The README and the guide name cairnx-replica 0.2.4 and cairnx-core 0.2.12; the guide's pin example names 0.9.4;
-  `docs/architecture.md` describes the author rule of the fill-verify surface.
+- `test/e2e/e2e-siwc.mjs` is removed: it drove the real wallet through the cairn console's sign-in code, which the
+  site no longer has, so it could not run. The SDK side of `signInWithCsd` stays in `test/connect.test.ts` (the
+  nonce shapes refused before the wallet is asked, the reply passed through) and the verifier's domain, nonce and
+  replay checks in csd-siwc's own suites.
+- The README and the guide name cairnx-replica 0.2.6 and cairnx-core 0.2.14; the guide's pin example names 0.9.4;
+  `docs/architecture.md` describes the author rule of the fill-verify surface and when `chain.send` reads the tip.
+- `docs/POST-QUANTUM.md` names the CairnX minimum first among the changes at H, says what 0.9.4 does from H, and
+  that csd-codec 0.1.22 carries `PQ_HEIGHT` and `KEY_RECORDS_FROM`; the guide's error contract names
+  `KEY_RECORD_REFUSED` and classifies the codes of wallet 0.3.7, `SEAL_UNPROVEN` among those a page never sees;
+  the wallet-code snapshot names it as reported otherwise.
 
 ## 0.9.3
 

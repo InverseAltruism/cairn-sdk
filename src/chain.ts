@@ -33,8 +33,9 @@ export {
   buildAttest,
   buildProposeVerified,
   buildAttestVerified,
+  curveSigner,
 } from "@inversealtruism/csd-tx";
-export type { Utxo, Selection, Signed, BuildResult, InputVerifier } from "@inversealtruism/csd-tx";
+export type { Utxo, Selection, Signed, BuildResult, InputVerifier, SignWith, TxSigner } from "@inversealtruism/csd-tx";
 
 // Codec: canonical content hashing, tx/header serialization, merkle proof verification.
 export {
@@ -78,12 +79,20 @@ export type { VerifiedHeader, InclusionResult, ReorgResult, TrustLevel } from "@
 
 import { CsdClient, verifyInputValues } from "@inversealtruism/csd-client";
 import { LightClient } from "@inversealtruism/csd-light";
-import { buildSendVerified, type Utxo, type BuildResult } from "@inversealtruism/csd-tx";
-import { addrFromPriv } from "@inversealtruism/csd-crypto";
+import { buildSendVerified, type Utxo, type BuildResult, type SignWith } from "@inversealtruism/csd-tx";
+import { addrFromPriv, isValidAddr } from "@inversealtruism/csd-crypto";
+import { PQ_HEIGHT, isPqHeight } from "@inversealtruism/csd-codec";
 import type { RpcSubmit } from "@inversealtruism/csd-client";
 import { CairnError, SubmitInFlightError } from "./errors.js";
 import type { FetchLike } from "./http.js";
 import { classifySubmit, type SubmitVerdict } from "./submit.js";
+
+/** A caller's signer checked before any request: an object with a 20-byte `addr` and a `signInputs` function. */
+function isTxSigner(s: unknown): boolean {
+  if (typeof s !== "object" || s === null) return false;
+  const { addr, signInputs } = s as { addr?: unknown; signInputs?: unknown };
+  return typeof addr === "string" && isValidAddr(addr) && typeof signInputs === "function";
+}
 
 export { classifySubmit } from "./submit.js";
 export type { SubmitOutcome, SubmitVerdict } from "./submit.js";
@@ -139,13 +148,29 @@ export class Chain {
    * verdict came (no answer, a timeout, a 5xx, another status, a 2xx body without the node's `ok`, the node's
    * "submit validation did not finish", whose check may have admitted the transaction). Check the
    * txid before resending, and resend that `nodeJson` with `submit` rather than a new send.
+   *
+   * Signs with `priv` or with `signer` (csd-tx's TxSigner, whose `addr` pays and takes the change), exactly one.
+   * `height` is the block the transaction is built for and `pqHeight` H, the fork height (csd-codec `PQ_HEIGHT` when
+   * omitted, null while unnamed). While H is null the send is as before and no tip is read; once H is named and no
+   * `height` is given, the block after the node's tip, read beside the coins, under that block's rules (csd-tx).
    */
-  async send(p: { priv: string; outputs: { to: string; value: number }[]; fee: number; maxFee?: number; broadcast?: boolean }): Promise<BuildResult & { submitResult?: RpcSubmit }> {
-    const from = addrFromPriv(p.priv);
-    const u = await this.client.utxos(from);
+  async send(p: SignWith & { outputs: { to: string; value: number }[]; fee: number; maxFee?: number; broadcast?: boolean; height?: number; pqHeight?: number | null }): Promise<BuildResult & { submitResult?: RpcSubmit }> {
+    const by: SignWith | null = p.priv !== undefined && p.signer === undefined ? { priv: p.priv }
+      : p.signer !== undefined && p.priv === undefined ? { signer: p.signer } : null;
+    if (!by) return { ok: false, error: "give priv or signer, exactly one of the two; nothing was signed" };
+    if (by.priv === undefined && !isTxSigner(by.signer))
+      return { ok: false, error: "signer must be a TxSigner with a 20-byte addr and signInputs; nothing was signed" };
+    const h = p.pqHeight === undefined ? PQ_HEIGHT : p.pqHeight;
+    if (!isPqHeight(h)) return { ok: false, error: "pqHeight must be a height above 0, or null while H is unnamed; nothing was signed" };
+    const from = by.signer ? by.signer.addr : addrFromPriv(by.priv);
+    const [u, height] = await Promise.all([
+      this.client.utxos(from),
+      p.height !== undefined || h === null ? p.height : this.client.tip().then((t) => t.height + 1),
+    ]);
     const built = await buildSendVerified({
-      outputs: p.outputs, fee: p.fee, utxos: u.utxos as Utxo[], priv: p.priv, maxFee: p.maxFee,
+      outputs: p.outputs, fee: p.fee, utxos: u.utxos as Utxo[], ...by, maxFee: p.maxFee,
       verify: (inputs) => verifyInputValues(this.client, inputs),
+      height, pqHeight: h,
     });
     if (!built.ok || p.broadcast === false) return built;
     let submitResult: RpcSubmit | undefined;

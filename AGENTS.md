@@ -52,9 +52,8 @@ contributor here:
 Known deviations:
 
 - Sibling-checkout reads: the opt-in wallet-connector e2e (`test:live:wallet`) loads a built `../cairn-wallet/dist`
-  (or `WALLET_EXT`). `test/e2e/e2e-siwc.mjs` and the six maintainer-run `scripts/*.mjs` harnesses load the wallet
-  from fixed host paths, and e2e-siwc also loads csd-siwc and the cairn console. All are listed as exceptions in
-  `scripts/check-dashes-paths.mjs`.
+  (or `WALLET_EXT`). The six maintainer-run `scripts/*.mjs` harnesses load the wallet from fixed host paths. All are
+  listed as exceptions in `scripts/check-dashes-paths.mjs`.
 - `pnpm lint` reports empty blocks as warnings, most of them in the six `scripts/*.mjs` live harnesses, so that rule
   does not fail CI yet.
 - The heavy comment blocks and audit IDs in `src/` are trimmed per module, not as drive-by edits.

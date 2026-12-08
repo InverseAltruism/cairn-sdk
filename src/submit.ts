@@ -7,20 +7,29 @@ export type SubmitOutcome = { answer: unknown } | { error: unknown };
 
 /**
  * - `accepted`: the node answered `ok: true`.
- * - `duplicate`: the node answered that it already holds these bytes ("already present"): pending, not a failure.
+ * - `duplicate`: the node answered that it already holds these bytes ("already present", or the code `duplicate`
+ *   with any other text but "submit validation did not finish"): pending, not a failure.
  * - `rejected`: an explicit refusal: the node's `ok: false` with its `err` text (any text but "already present" and
- *   "submit validation did not finish"), or HTTP 400, 413 or 429, read as refused from any sender. cairn-substrate.com answers 400 (its body cap) and 429
+ *   "submit validation did not finish", and without the code `duplicate`), or HTTP 400, 413 or 429, read as refused from any sender. cairn-substrate.com answers 400 (its body cap) and 429
  *   (its rate limit) before it forwards a submit, and nginx or Cloudflare answer a body cap with 413. Behind a front
  *   of your own that can answer one of them after forwarding, treat a `rejected` verdict that carries `status` as
  *   `inflight`.
  * - `inflight`: no verdict; the node may hold the transaction (no answer, a timeout, a 5xx, any other status, a
  *   2xx body without the node's own boolean `ok`, an `ok: false` without the node's `err` text, the node's "submit
  *   validation did not finish").
+ *
+ * `code` on `duplicate` and `rejected` is the node's own name for its refusal, the `code` string of its answer, as
+ * sent: `duplicate` (it holds these bytes), `conflict` (another pending transaction spends these coins), `node_price`
+ * (the fee is under this node's own price; it checked nothing else, so another node, or a fee of the `node_min_fee`
+ * its `/rules` gives, may be taken), `min_fee` (the fee is under a floor of the rules), `min_output` (an output is
+ * under the rules' smallest), or a name a later node adds. Absent when the answer has none. Only `duplicate` changes
+ * the verdict, and not on "submit validation did not finish", which stays `inflight`; every other code leaves it to
+ * the node's text, as without a code.
  */
 export type SubmitVerdict =
   | { verdict: "accepted" }
-  | { verdict: "duplicate"; detail: string }
-  | { verdict: "rejected"; detail: string; status?: number }
+  | { verdict: "duplicate"; detail: string; code?: string }
+  | { verdict: "rejected"; detail: string; status?: number; code?: string }
   | { verdict: "inflight"; detail: string; status?: number };
 
 // Answered before forwarding: cairn-substrate.com's body cap (400) and rate limit (429), a body cap at nginx or
@@ -56,8 +65,9 @@ function describeBody(v: unknown): string {
   return `a ${typeof v}`;
 }
 
-// csd-client's error for a non-2xx answer carries the status only in its message, "POST /tx/submit \u2192 HTTP 413".
-// Its `terminal` flag covers every status below 500, 408 included, so the flag is not read as a refusal.
+// csd-client's error for a non-2xx answer carries the status as `status` and in its message,
+// "POST /tx/submit \u2192 HTTP 413" (an older release in the message alone). Its `terminal` flag covers every
+// status below 500, 408 included, so the flag is not read as a refusal.
 const CLIENT_STATUS = /^[A-Z]+ \/\S* \u2192 HTTP (\d{3})$/;
 
 // The HTTP status of a thrown submit error: an integer `status` field (HttpError), else csd-client's message.
@@ -70,6 +80,16 @@ function statusOf(e: unknown): number | undefined {
     return m ? Number(m[1]) : undefined;
   } catch {
     return undefined;   // a throwing getter: no status read, so no refusal
+  }
+}
+
+// The `code` of the node's answer: a non-empty string, else none. A getter that throws gives none.
+function codeOf(v: Record<string, unknown>): string | undefined {
+  try {
+    const c = Object.hasOwn(v, "code") ? v.code : undefined;
+    return typeof c === "string" && c ? c : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -103,11 +123,15 @@ export function classifySubmit(outcome: SubmitOutcome): SubmitVerdict {
     const ok = ownOk(a);
     if (ok === true) return { verdict: "accepted" };
     const err = ok === false && Object.hasOwn(a, "err") ? a.err : undefined;
-    // The wallet's isSubmitDuplicateErr (cairn-wallet src/core/node.ts) is the rule's home; this matches it.
-    if (ok === false && /already present/i.test(text(err ?? ""))) return { verdict: "duplicate", detail: text(err) };
+    const code = ok === false ? codeOf(a) : undefined;
+    const coded = code === undefined ? {} : { code };
+    // "did not finish" says nothing was decided, whatever the code beside it.
+    if (code === "duplicate" && typeof err === "string" && err && !NOT_FINISHED.test(err)) return { verdict: "duplicate", detail: err, code };
+    // The wallet's isSubmitDuplicateErr (cairn-wallet src/core/submitverdict.ts) is the rule's home; this matches it.
+    if (ok === false && /already present/i.test(text(err ?? ""))) return { verdict: "duplicate", detail: text(err), ...coded };
     if (ok === false && typeof err === "string" && NOT_FINISHED.test(err)) return { verdict: "inflight", detail: err };
     // The node writes its reason in `err` on every refusal; an ok:false without it is not the node's answer.
-    if (ok === false && typeof err === "string" && err) return { verdict: "rejected", detail: err };
+    if (ok === false && typeof err === "string" && err) return { verdict: "rejected", detail: err, ...coded };
   }
   return { verdict: "inflight", detail: `a 2xx answer without the node's verdict: ${describeBody(a)}` };
 }

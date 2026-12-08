@@ -33,15 +33,17 @@ contract couplings and the integration notes. `AGENTS.md` keeps the rules; this 
   `scripts/check-consumer-types.mjs` leaves `./replica` out of the node16 CommonJS consumer (TS1479 by TypeScript's
   rule) and checks it under node20 CommonJS, Node 22.12's `require()` of ES modules.
 - `csdlink.ts`: `web+csd:` links (parse, format, the https page beside a link); names checked with cairnx-core `isName`, no I/O.
-- `chain.ts`: tip/utxos/submit/light(); Chain.send() = key-backed send via buildSendVerified + verifyInputValues
+- `chain.ts`: tip/utxos/submit/light(); Chain.send() = send via buildSendVerified + verifyInputValues, signed by `priv`
+  or a csd-tx `signer` (exactly one), built for the caller's `height` or, once H is named, the block after the tip
+  (the tip is read only then)
   (fail-closed). It reads the submit with `classifySubmit` and throws SubmitInFlightError with the signed txid and
   the signed tx as `nodeJson` for a duplicate or an outcome without a verdict, a final CairnError `SUBMIT_REJECTED`
   for HTTP 400, 413 or 429 (answered before forwarding by cairn-substrate.com, 400 and 429, and by nginx or
   Cloudflare, 413), and resolves `ok: false` on the node's refusal (`test/chain-send.test.ts`).
 - `submit.ts`: `classifySubmit`, the one reading of a submit attempt (accepted, duplicate, rejected, in flight),
   exported from the root and `/chain` entries and used by Chain.send and `examples/node-signer.mjs`
-  (`test/submit-classify.test.ts`). csd-client marks every status below 500 `terminal` and puts the status only in
-  its message, so the classifier reads the status from that message and ignores the flag.
+  (`test/submit-classify.test.ts`). csd-client marks every status below 500 `terminal`, so the classifier reads the
+  status (the error's `status` field, else its message) and ignores the flag.
 - `controller.ts`: framework-agnostic reactive store; spoofed-accountsChanged adoption guard.
 - `react.ts`: createCairnHooks(React), zero react dependency.
 - `errors.ts`: CairnError hierarchy with stable codes; SDK_VERSION manually kept == package.json, test-enforced
@@ -97,10 +99,9 @@ self-hosted setups. The chain is the only source of truth; every read carries an
   ProvenOfferTerms interface and producer are single-sourced and corpus-equivalence-pinned by
   `test/proven-terms-corpus.test.ts`.
 - The offer's author (the seller and the default payee) is csd-crypto's `recordAuthor` over the proven Propose, the
-  source tx of the coin its input 0 spends and `{ height: the inclusion height, pqHeight: null }`: input 0 must also
-  carry the owner's signature, at every height. A missing author is transient, never a refusal. There is no fork
-  height setting yet: the pinned csd-crypto takes the coin alone from any H, 0 included, and the setting comes with the
-  csd-crypto whose rule checks the new form's shape and refuses 0.
+  source tx of the coin its input 0 spends and `{ height: the inclusion height, pqHeight }`, H from `preverifyOffer`'s
+  `pqHeight` or csd-codec `PQ_HEIGHT`: below H, and while H is null, input 0 must also carry the owner's signature;
+  from H the coin alone names the author only for a new-form input 0. A missing author is transient, never a refusal.
 - `preverifyOffer` judges a fill over the proven record plus the served running state (status, a partial offer's paid
   and delivered, the claim or reservation). A served status other than open refuses; a partial offer is never sized,
   but a pay `previewFill` says delivers nothing refuses; `me` and `tip` add `fillEndorsement`, `offerFillTooLate` and
@@ -123,7 +124,7 @@ self-hosted setups. The chain is the only source of truth; every read carries an
 - `src/connect.ts` is the typed mirror of the contract of cairn-wallet's `window.cairn` provider, which is
   `docs/PROVIDER.md` in the cairn-wallet repo; the wallet error code contract is its `WALLET-ERROR-CODES.md`.
 - mapProviderError and the write wrappers classify every code in WALLET-ERROR-CODES.md
-  (`RESERVATION_UNCONFIRMED` never reaches a page) as retryable, in flight or final. Any wallet code not named in
+  (`RESERVATION_UNCONFIRMED` and `SEAL_UNPROVEN` never reach a page) as retryable, in flight or final. Any wallet code not named in
   `src/errors.ts` is kept on the error as sent, final, so when the wallet adds a code: a retryable one goes into
   `NESTED_TRANSIENT`, a maybe-sent one into the in-flight pair, and a final one needs only its `CairnErrorCode` entry
   and a test in `test/errors.test.ts`. A reply naming a code only the SDK assigns (`SDK_ONLY_CODES`) reads `UNKNOWN`.

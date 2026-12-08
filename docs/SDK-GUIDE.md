@@ -70,8 +70,8 @@ follows, and says whether the sample ran against that wallet for the release.
    to itself and shows every output and the fee.
 7. A token send: build the record with cairnx-core `transfer({ ticker, to, amount, ts })` (amount in the token's
    base units) and anchor it with `wallet.propose({ domain: DOMAIN, payloadHash, uri, expiresEpoch })`, where
-   `DOMAIN` is cairnx-core's `cairnx:v1`. With no `fee` the wallet signs its Propose fee floor (`MIN_FEE_PROPOSE`,
-   25,000,000 base units). The sample sets `expiresEpoch` to the current epoch plus 720, the window the wallet's
+   `DOMAIN` is cairnx-core's `cairnx:v1`. With no `fee` the wallet signs 25,000,000 base units, the CairnX minimum for a
+   Propose (cairnx-core `CONVENTION_MIN_FEE_PROPOSE`), which a CairnX record pays at every height. The sample sets `expiresEpoch` to the current epoch plus 720, the window the wallet's
    own token transfer uses (about 30 days: an epoch is 30 blocks at a 120 s target). The approval window shows a
    CairnX token transfer; the balance changes once the resolver reads the block that mines it.
 8. Failures: branch on `errorCode(e)`, never on the message. `NOT_INSTALLED`, `USER_REJECTED` (also when the
@@ -220,7 +220,7 @@ app reads one vocabulary: each answer's `level`, `proof` and `vouch`, and the co
 dependency, installed by an app that imports this entry, with the cairnx-core this SDK pins:
 
 ```bash
-npm i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica@0.2.4 @inversealtruism/cairnx-core@0.2.12 @inversealtruism/cairnx-pin@0.1.1
+npm i @inversealtruism/cairn-sdk @inversealtruism/cairnx-replica@0.2.6 @inversealtruism/cairnx-core@0.2.14 @inversealtruism/cairnx-pin@0.1.1
 ```
 
 A name at level 3 from the release's pin and the hosted blocks above it, in a page:
@@ -240,7 +240,7 @@ await replica.close();
 Without a witness on another origin no answer is verified (`NOT_WITNESSED`): pass `witness`, one's own node through
 `nodeWitness`, to `hosted`.
 
-This release pins cairnx-replica 0.2.4. Note codes are an open set from 0.2.0: a minor version may add one,
+This release pins cairnx-replica 0.2.6. Note codes are an open set from 0.2.0: a minor version may add one,
 and the replica's README says to read a note it does not know as one that withholds nothing. 0.2.0 adds
 `SOURCE_FAILING` (the source's steps have failed, none settling, for more than `FAILING_MS`, 30 minutes) and exports
 `FAILING_MS`, `READ_ADVANCE_MS`, `STALE_MAX_MS` and `heldReplay` from this entry. Code that lists every
@@ -320,9 +320,9 @@ payment. Before you build those `outputs`, corroborate the offer on-chain with
 `await cairn.verifyOfferForFill(offerId, servedOffer, { pay, plannedOutputs, me, tip })`. It merkle-proves the offer's
 Propose into the PoW-verified header chain (from the pinned SPV checkpoint), binds the record to its on-chain
 commitment, derives the payment recipient + seller from the offer's on-chain author (the funding input's
-prevout owner as csd-crypto `recordAuthor` reads it, accepted only when the Propose body carries that owner's
-signature, which the merkle root does not commit: a body served without it has no author yet and answers
-transiently), and, when you pass the resolver-served `offer`, binds its
+prevout owner as csd-crypto `recordAuthor` reads it: below the fork height H, accepted only when the Propose body
+carries that owner's signature, which the merkle root does not commit, so a body served without it has no author yet
+and answers transiently; from H, a new-form input 0 names the coin's owner alone), and, when you pass the resolver-served `offer`, binds its
 payto/seller + fee/rebate/partial terms to the proven ones. It refuses an offer under the creation rules
 cairnx-core `provenOfferRefusal` covers (a Propose outside the `cairnx:v1` settlement domain, a treasury payee,
 an expiry already past when it was mined, and the height-gated record rules such as the v1.3 ban on open
@@ -384,7 +384,7 @@ checking `value <= BigInt(Number.MAX_SAFE_INTEGER)`. Where a param takes a decim
 exact. Never `JSON.stringify` the plan: it throws on a `bigint`. This is best-effort corroboration, not the payment-grade boundary (the Cairn
 Wallet's own on-device fill-SPV in 0.2.60+ is what fails-closed before signing), but a dApp settling real
 value should clear it first. The standalone `preverifyOffer({ light, client, offerId, servedOffer, pay,
-plannedOutputs, me, tip, fillTargetId })` takes an injected light client + tx reader for custom wiring; `bindOfferTerms` / `feeBpsAt`
+plannedOutputs, me, tip, fillTargetId, pqHeight })` takes an injected light client + tx reader for custom wiring; `bindOfferTerms` / `feeBpsAt`
 are the pure term-bind primitives, re-exported from the pinned cairnx-core (single-sourced; the former local
 copies were retired when the pin began exporting them). `bindOfferTerms(servedOffer, terms)` also checks the
 offer's give and want type by default, so `terms` must come from `provenOfferTerms` or from the result's
@@ -443,14 +443,16 @@ codes of [Links](#links-webcsd), and every wallet code below.
 > **Canonical error contract:** the wallet repo's `WALLET-ERROR-CODES.md` (cairn-wallet) is the
 > source of truth. `mapProviderError` and the write wrappers keep the wallet's code on the error (except
 > `UNKNOWN_KIND`, which throws `UnsupportedMethodError` with `UNSUPPORTED_METHOD`, and `APPROVAL_CLOSED`, which
-> throws `UserRejectedError` with `USER_REJECTED`) and classify every code listed there as of wallet 0.3.5 except
-> `RESERVATION_UNCONFIRMED`, which the wallet returns to its approval window only: retryable (`VERIFY_UNAVAILABLE`, `OFFER_UNKNOWN`, `REVIEW_REQUIRED`,
+> throws `UserRejectedError` with `USER_REJECTED`) and classify every code listed there as of wallet 0.3.7 except
+> `RESERVATION_UNCONFIRMED` and `SEAL_UNPROVEN`, which the wallet returns to its popup and approval window only: retryable (`VERIFY_UNAVAILABLE`, `OFFER_UNKNOWN`, `REVIEW_REQUIRED`,
 > `SEAL_NOT_MINED`, and `WALLET_UNAVAILABLE` on `connect` and `getAddress`: nothing was sent), in flight
 > (`SUBMIT_MAYBE_INFLIGHT`, `SUBMIT_DUPLICATE`, and `WALLET_UNAVAILABLE` on a write method: `send`,
 > `fillOffer`, `propose`, `attest`, `sealClaim`, `revealClaim`), and final (every other code, including
 > `OFFER_SOURCE_CONFLICT`, `FILL_LEGACY_SUNSET`, `VERIFY_HORIZON`, `VERIFY_UNREPRESENTABLE`,
-> `RESERVATION_DENIED`, `RPC_BLOCK_MISMATCH`, `FILL_IN_PROGRESS`, `SEAL_UNKNOWN` and `FILL_ALREADY_SENT`;
-> `retryable: false`). `SEAL_UNKNOWN`: `revealClaim` named a txid this account holds no sealed claim for; reveal
+> `RESERVATION_DENIED`, `RPC_BLOCK_MISMATCH`, `FILL_IN_PROGRESS`, `SEAL_UNKNOWN`, `FILL_ALREADY_SENT` and
+> `KEY_RECORD_REFUSED`; `retryable: false`). `KEY_RECORD_REFUSED` (since wallet 0.3.7): a `propose` or `sealClaim`
+> in the domain `csd.key`, which holds key records; the wallet signs none for a page and refuses it before it is
+> queued. `SEAL_UNKNOWN`: `revealClaim` named a txid this account holds no sealed claim for; reveal
 > from the account that sealed it. The wallet sends that code since 0.3.4; 0.3.3 sends the same
 > refusal without a code, which reads `UNKNOWN`. `FILL_ALREADY_SENT` (since wallet 0.3.4): this
 > account's earlier fill of the same offer or reservation was sent less than 30 minutes ago and is not seen
@@ -487,7 +489,12 @@ codes of [Links](#links-webcsd), and every wallet code below.
 > Behind a front of your own that can answer one of these after forwarding, keep the bytes yourself: build with
 > `cairn.chain.send({ ..., broadcast: false })`, submit with `cairn.chain.submit(nodeJson)`, read the outcome with
 > `classifySubmit`, and treat a `rejected` verdict that carries `status` as in flight. The node's own refusal
-> resolves `ok: false` with the node's answer in `submitResult`. A code the
+> resolves `ok: false` with the node's answer in `submitResult`. A node that names its refusal sends a `code`, and
+> `classifySubmit` carries it on a `rejected` or `duplicate` verdict as sent: `node_price` (under that node's own
+> price; it checked nothing else, so another node, or the `node_min_fee` its `/rules` gives, may take it),
+> `min_fee` and `min_output` (under a floor of the rules), `conflict`, `duplicate`, or a name a later node adds.
+> The code `duplicate` reads as `duplicate` whatever the words, except "submit validation did not finish", which
+> stays in flight; every other code leaves the verdict to the text. A code the
 > wallet sends that this SDK release does not list yet is kept on the error as sent (`errorCode(e)` returns it),
 > final, with the wallet's message, so you can branch on a newer wallet's code before the SDK lists it; the
 > `CairnErrorCode` type admits any string for that reason. A reply that names a code only the SDK assigns

@@ -15,6 +15,7 @@ const REAL = 10_000_000_000;   // 100 CSD in the source tx the outpoint commits
 const src = { version: 1, locktime: 0, inputs: [{ prev_txid: "0x" + "00".repeat(32), vout: 0xffffffff, script_sig: "0x01020304" }], outputs: [{ value: REAL, script_pubkey: FROM }], app: { type: "None" } };
 const SRC_ID = txid(rpcTxToTx(src as unknown as Parameters<typeof rpcTxToTx>[0])).toLowerCase();
 
+const TIP = 100;                // the node's tip: a send is built for block 101
 // reported: the value the RPC's /utxos claims; submit: what POST /tx/submit answers.
 function rpc(reported: number, submit: () => Response) {
   const seen: string[] = [];
@@ -26,6 +27,7 @@ function rpc(reported: number, submit: () => Response) {
     if (url.includes(`/utxos/${FROM}`)) return j({ utxos: [{ txid: SRC_ID, vout: 0, value: reported, confirmations: 10 }], confirmed_balance: reported });
     if (url.endsWith(`/tx/${SRC_ID}`)) return j({ ok: true, height: 100, tx: src });
     if (url.endsWith("/tx/submit")) { posted.push(String(init?.body)); return submit(); }
+    if (url.endsWith("/tip")) return j({ tip: "0x" + "77".repeat(32), height: TIP, chainwork: "0x1" });
     return new Response("not found", { status: 404 });
   }) as unknown as typeof globalThis.fetch;
   return { chain: new Chain({ rpcUrl: "https://rpc.test/api/rpc", fetch }), seen, posted };
@@ -92,6 +94,56 @@ console.log("Chain.send:");
     e instanceof SubmitInFlightError && JSON.stringify(e.nodeJson) === JSON.stringify(signed.nodeJson));
   ok("chain.submit(e.nodeJson) resends the byte-identical body the failed submit posted",
     resent?.ok === true && posted.length === 2 && posted[1] === posted[0] && JSON.stringify(JSON.parse(posted[0]!).tx) === JSON.stringify(signed.nodeJson));
+}
+
+console.log("Chain.send builds for the next block under H:");
+{
+  // H at or below the next block (101): the rules from H apply, so an output under MIN_OUTPUT_VALUE is refused.
+  const tips = (seen: string[]) => seen.filter((x) => x.endsWith("/tip")).length;
+  const atH = rpc(REAL, accepted);
+  const dust = await atH.chain.send({ priv: PRIV, outputs: [{ to: TO, value: 5_000 }], fee: 1_000_000, pqHeight: TIP + 1 });
+  ok("H at the next block: an output of 5,000 base units is refused under the rules from H, nothing submitted",
+    dust.ok === false && /an output of 5000 base units/.test(dust.error ?? "") && submits(atH.seen) === 0 && tips(atH.seen) === 1);
+  const honest = await atH.chain.send({ priv: PRIV, outputs: [{ to: TO, value: 100_000_000 }], fee: 1_000_000, pqHeight: TIP + 1 });
+  ok("HAPPY PATH: H at the next block, an ordinary send builds and submits", honest.ok === true && submits(atH.seen) === 1);
+  // H above the next block: the rules before H, so the same small output builds.
+  const before = rpc(REAL, accepted);
+  const small = await before.chain.send({ priv: PRIV, outputs: [{ to: TO, value: 5_000 }], fee: 1_000_000, pqHeight: TIP + 2, broadcast: false });
+  ok("H after the next block: the rules before H, the same output builds", small.ok === true);
+  // H unnamed (csd-codec PQ_HEIGHT today): no tip read, the bytes of an explicit null.
+  const unnamed = rpc(REAL, accepted);
+  const a = await unnamed.chain.send({ priv: PRIV, outputs: [{ to: TO, value: 100_000_000 }], fee: 1_000_000, broadcast: false });
+  const b = await unnamed.chain.send({ priv: PRIV, outputs: [{ to: TO, value: 100_000_000 }], fee: 1_000_000, broadcast: false, pqHeight: null });
+  ok("H unnamed: no /tip read, and the same signed bytes as an explicit null", tips(unnamed.seen) === 0 && a.ok === true && JSON.stringify(a.nodeJson) === JSON.stringify(b.nodeJson));
+}
+
+console.log("Chain.send signs with priv or a signer, and takes the caller's height:");
+{
+  const { curveSigner } = await import("../src/chain.js");
+  const base = { outputs: [{ to: TO, value: 100_000_000 }], fee: 1_000_000, broadcast: false };
+  const one = rpc(REAL, accepted);
+  const byKey = await one.chain.send({ ...base, priv: PRIV });
+  const bySigner = await one.chain.send({ ...base, signer: curveSigner(PRIV) });
+  ok("HAPPY PATH: a signer (csd-tx curveSigner of the key) signs the bytes priv signs", byKey.ok === true && bySigner.ok === true && JSON.stringify(bySigner.nodeJson) === JSON.stringify(byKey.nodeJson));
+  const none = rpc(REAL, accepted);
+  const both = await none.chain.send({ ...base, priv: PRIV, signer: curveSigner(PRIV) } as never);
+  const neither = await none.chain.send({ ...base } as never);
+  ok("priv and signer together, or neither, sign nothing and read nothing",
+    both.ok === false && neither.ok === false && /exactly one/.test(both.error ?? "") && none.seen.length === 0);
+  const given = rpc(REAL, accepted);
+  const at = await given.chain.send({ ...base, priv: PRIV, outputs: [{ to: TO, value: 5_000 }], pqHeight: 50, height: 49 });
+  const from = await given.chain.send({ ...base, priv: PRIV, outputs: [{ to: TO, value: 5_000 }], pqHeight: 50, height: 50 });
+  ok("a height the caller gives is used and no tip is read: below H the small output builds, at H it is refused",
+    at.ok === true && from.ok === false && /an output of 5000 base units/.test(from.error ?? "") && !given.seen.some((x) => x.endsWith("/tip")));
+  const bad = rpc(REAL, accepted);
+  const nullSigner = await bad.chain.send({ ...base, signer: null } as never);
+  const noAddr = await bad.chain.send({ ...base, signer: { addr: "not-an-addr", signInputs: () => [] } } as never);
+  const noSign = await bad.chain.send({ ...base, signer: { addr: FROM } } as never);
+  const zeroH = await bad.chain.send({ ...base, priv: PRIV, pqHeight: 0 });
+  const nanH = await bad.chain.send({ ...base, priv: PRIV, pqHeight: Number.NaN });
+  ok("a null or malformed signer, or a pqHeight that is not a height, signs nothing, throws nothing and asks the node nothing",
+    [nullSigner, noAddr, noSign].every((r) => r.ok === false && /signer must be a TxSigner/.test(r.error ?? ""))
+    && [zeroH, nanH].every((r) => r.ok === false && /pqHeight must be a height/.test(r.error ?? "")) && bad.seen.length === 0);
 }
 
 console.log("Chain.send reads the submit through classifySubmit:");

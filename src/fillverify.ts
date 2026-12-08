@@ -26,7 +26,7 @@
 // surfaces the discriminated `fillEndorsement` / `fillOutputPlan` successors (keeping the deprecated,
 // behavior-frozen `fillIsSafe` / `requiredFillOutputs` / `previewFill` exported for existing consumers).
 import { rpcTxToTx, type RpcTxJson } from "@inversealtruism/csd-client";
-import { txid, payloadHash } from "@inversealtruism/csd-codec";
+import { txid, payloadHash, PQ_HEIGHT, isPqHeight } from "@inversealtruism/csd-codec";
 import { recordAuthor } from "@inversealtruism/csd-crypto";
 import {
   parseRecord, feeBpsAt, bindOfferTerms, provenOfferTerms, provenOfferRefusal, fillOutputPlan, isTokenWant,
@@ -139,15 +139,15 @@ function bindPlannedSums(
 }
 
 // The offer's author: csd-crypto `recordAuthor` over the proven Propose and the source tx of the coin its input 0 spends
-// (recordAuthor recomputes that tx's txid and requires it to be the outpoint). H is passed as null: input 0 must carry
-// the coin owner's signature, because the Propose's scriptSig is not merkle-committed and a body served without it has
-// no author. The csd-crypto pinned here takes the coin alone from any H, 0 included; a fork height is passed only from
-// a csd-crypto whose rule checks the new form's shape and refuses 0.
+// (recordAuthor recomputes that tx's txid and requires it to be the outpoint). Below H, and while H is null, input 0
+// must carry the coin owner's signature, because the Propose's scriptSig is not merkle-committed; from H the coin
+// alone names the author only when input 0 has the new form's shape.
 // Returns the lowercased 0x-addr, or null on any miss, mismatch, coinbase or unsigned body.
 async function provenAuthor(
   client: { tx(id: string): Promise<unknown> },
   provenTx: ReturnType<typeof rpcTxToTx>,
   height: number,
+  pqHeight: number | null,
 ): Promise<string | null> {
   const in0 = provenTx.inputs?.[0];
   if (!in0 || (String(in0.prevTxid).toLowerCase() === COINBASE && Number(in0.vout) === 0xffffffff)) return null;
@@ -157,7 +157,7 @@ async function provenAuthor(
   if (!body || !Array.isArray(body.outputs) || !Array.isArray(body.inputs)) return null;
   let src: ReturnType<typeof rpcTxToTx>;
   try { src = rpcTxToTx(body); } catch { return null; }
-  return recordAuthor(provenTx, src, { height, pqHeight: null });
+  return recordAuthor(provenTx, src, { height, pqHeight });
 }
 
 /** The inputs that judge a fill rather than the offer. `me` and `tip` run cairnx-core's `fillEndorsement`. */
@@ -311,11 +311,16 @@ export async function preverifyOffer(opts: {
   tip?: number;
   /** The proposal id your attest will target: the offer id, or the fclaim txid while your reservation routes it. */
   fillTargetId?: string;
+  /** H, the fork height, from which a new-form input 0 names the offer's author by its coin alone: csd-codec
+   *  `PQ_HEIGHT` when omitted (null while unnamed). */
+  pqHeight?: number | null;
 }): Promise<OfferFillCheck> {
   const id = String(opts.offerId).toLowerCase();
   if (!HASH.test(id)) return { ok: false, trust: "unverified", reason: "invalid offer id" };
   const fill = fillInputs(opts);
   if (typeof fill === "string") return { ok: false, trust: "unverified", reason: fill };
+  const pqHeight = opts.pqHeight === undefined ? PQ_HEIGHT : opts.pqHeight;
+  if (!isPqHeight(pqHeight)) return { ok: false, trust: "unverified", reason: "invalid pqHeight: a height above 0, or null while H is unnamed" };
 
   let incl: InclusionResult;
   try { incl = await opts.light.verifyTxInclusion(id); }
@@ -344,7 +349,7 @@ export async function preverifyOffer(opts: {
   if (String(payloadHash(rec)).toLowerCase() !== String(incl.appPayloadHash).toLowerCase())
     return { ok: false, trust: "unverified", reason: "the offer record doesn't match the on-chain (merkle-proven) commitment" };
 
-  const seller = await provenAuthor(opts.client, provenTx, blockHeight);
+  const seller = await provenAuthor(opts.client, provenTx, blockHeight, pqHeight);
   if (!seller) return { ok: false, trust: "verified", transient: true, blockHeight, reason: "couldn't prove the offer's on-chain author yet; the chain view may be catching up, try again" };
   // The cast is sound: rec passed the t==="offer" payload-hash-bound guard above; parseRecord's widened
   // partial type simply lacks the OfferRecord brand the pinned signatures demand.

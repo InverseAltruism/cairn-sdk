@@ -70,6 +70,9 @@ export type KnownCode =
   // ago and is not seen applied; nothing was signed. Do not ask again on a timer: look the earlier fill up. Wallets
   // 0.3.2 and 0.3.3 refuse only the partial offer-id case, as VERIFY_UNAVAILABLE (retryable here), and sign the rest.
   | "FILL_ALREADY_SENT"
+  // wallet 0.3.7+, final: a page's propose or sealClaim in the domain csd.key (key records), refused before it is
+  // queued; nothing was signed
+  | "KEY_RECORD_REFUSED"
   // the wallet was updated or reloaded under the page (the wallet's code-less `WALLET_RELOADED:` reply); refresh
   | "WALLET_RELOADED"
   // SDK-side: a write method that outlasted the connection timeout (the wallet may still send it)
