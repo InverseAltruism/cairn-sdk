@@ -17,7 +17,6 @@ export const PATH_EXCEPTIONS = {
   "scripts/ux-openlane-buy.mjs": "maintainer-run live harness (AGENTS.md, spends CSD); loads the built wallet from a fixed host path",
   "scripts/wallet-send-spv-e2e.mjs": "maintainer-run live harness (AGENTS.md, spends CSD); loads the built wallet from a fixed host path",
   "test/e2e/e2e-wallet-connect.mjs": "opt-in `test:live:wallet`; loads the sibling wallet build unless WALLET_EXT is set",
-  "test/e2e/e2e-siwc.mjs": "opt-in e2e helper (AGENTS.md); imports csd-siwc, the wallet build and the cairn console from the host checkouts",
   "test/check-dashes-paths.test.mjs": "fixtures for this check",
 };
 

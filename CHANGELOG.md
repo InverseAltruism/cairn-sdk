@@ -54,6 +54,11 @@ while H is unset. The default SPV checkpoint does not move (csd-anchors stays at
 
 ### Docs and internal
 
+- `test/e2e/e2e-siwc.mjs` is removed: it drove the real wallet through the cairn console's sign-in code, which the
+  site no longer has, so it could not run. The SDK side of `signInWithCsd` stays in `test/connect.test.ts` (the
+  nonce shapes refused before the wallet is asked, the reply passed through) and the verifier's domain, nonce and
+  replay checks in csd-siwc's own suites.
+
 - The README and the guide name cairnx-replica 0.2.6 and cairnx-core 0.2.14; the guide's pin example names 0.9.4;
   `docs/architecture.md` describes the author rule of the fill-verify surface and when `chain.send` reads the tip.
 - `docs/POST-QUANTUM.md` names the CairnX minimum first among the changes at H, says what 0.9.4 does from H, and

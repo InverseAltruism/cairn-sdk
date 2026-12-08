@@ -26,7 +26,6 @@ Three layers, fastest → most involved. The unit suites import `src/` through t
   suite list.
 - `test/runner-guards.test.mjs` drives the real runner against throwaway sandboxes, including a 3-file middle-fails
   fixture: a mid-suite failure still runs the rest and forces a non-zero exit.
-- `test/e2e/` also holds the `e2e-siwc.mjs` helper beyond the three canonical layers.
 
 ## Maintainer-run live harnesses (`scripts/*.mjs`)
 
