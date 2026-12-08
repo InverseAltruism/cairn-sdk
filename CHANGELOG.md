@@ -49,13 +49,17 @@ while H is unset. The default SPV checkpoint does not move (csd-anchors stays at
   refused before it is queued) is named in the SDK's code list; a provider error with it keeps the code, final
   (`retryable: false`), as every code the SDK does not mark retryable.
 
+- `revealClaim` with an empty or non-string txid rejects with a `CairnError` coded `BAD_REQUEST` (final), as the wallet
+  refuses a malformed parameter, where it rejected with `UnsupportedMethodError`; the wallet is not asked.
+
 ### Docs and internal
 
 - The README and the guide name cairnx-replica 0.2.6 and cairnx-core 0.2.14; the guide's pin example names 0.9.4;
   `docs/architecture.md` describes the author rule of the fill-verify surface and when `chain.send` reads the tip.
 - `docs/POST-QUANTUM.md` names the CairnX minimum first among the changes at H, says what 0.9.4 does from H, and
   that csd-codec 0.1.22 carries `PQ_HEIGHT` and `KEY_RECORDS_FROM`; the guide's error contract names
-  `KEY_RECORD_REFUSED` and classifies the codes of wallet 0.3.7.
+  `KEY_RECORD_REFUSED` and classifies the codes of wallet 0.3.7, `SEAL_UNPROVEN` among those a page never sees;
+  the wallet-code snapshot names it as reported otherwise.
 
 ## 0.9.3
 

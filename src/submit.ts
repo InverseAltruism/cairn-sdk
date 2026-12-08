@@ -126,7 +126,7 @@ export function classifySubmit(outcome: SubmitOutcome): SubmitVerdict {
     const coded = code === undefined ? {} : { code };
     // "did not finish" says nothing was decided, whatever the code beside it.
     if (code === "duplicate" && typeof err === "string" && err && !NOT_FINISHED.test(err)) return { verdict: "duplicate", detail: err, code };
-    // The wallet's isSubmitDuplicateErr (cairn-wallet src/core/node.ts) is the rule's home; this matches it.
+    // The wallet's isSubmitDuplicateErr (cairn-wallet src/core/submitverdict.ts) is the rule's home; this matches it.
     if (ok === false && /already present/i.test(text(err ?? ""))) return { verdict: "duplicate", detail: text(err), ...coded };
     if (ok === false && typeof err === "string" && NOT_FINISHED.test(err)) return { verdict: "inflight", detail: err };
     // The node writes its reason in `err` on every refusal; an ok:false without it is not the node's answer.

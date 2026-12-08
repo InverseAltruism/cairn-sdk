@@ -111,7 +111,10 @@ console.log("=== connector: method wrappers + error mapping ===");
   const unsupW = new WalletConnection(mockProvider({ attest: () => Promise.resolve({ ok: false, error: "unsupported dApp method: attest" }) }));
   await okThrows("'unsupported dApp method' → UnsupportedMethodError", () => unsupW.attest({ proposalId: "p", score: 1, confidence: 1, fee: 1 }), UnsupportedMethodError);
 
-  await okThrows("revealClaim('') rejects", () => new WalletConnection(mockProvider()).revealClaim(""), UnsupportedMethodError);
+  for (const bad of ["", 7, null]) {
+    const e = await new WalletConnection(mockProvider()).revealClaim(bad as never).then(() => null, (x: unknown) => x);
+    ok(`revealClaim(${JSON.stringify(bad)}) rejects BAD_REQUEST, final, nothing asked`, e instanceof CairnError && e.code === "BAD_REQUEST" && e.retryable === false && !(e instanceof UnsupportedMethodError));
+  }
 }
 
 console.log("=== propose: outputs and an omitted fee reach the wallet as given ===");

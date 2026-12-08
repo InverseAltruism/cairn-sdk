@@ -499,7 +499,7 @@ export class WalletConnection {
   /** Reveal a previously sealed claim by its sealing txid (always prompts). */
   revealClaim(txid: string): Promise<TxResult> {
     if (typeof txid !== "string" || !txid) {
-      return Promise.reject(new UnsupportedMethodError("revealClaim requires the sealing txid"));
+      return Promise.reject(new CairnError("revealClaim requires the sealing txid, a non-empty string", { code: "BAD_REQUEST" }));
     }
     return this.call(() => this.provider.revealClaim(txid), "revealClaim", true).then(unwrapWrite);
   }

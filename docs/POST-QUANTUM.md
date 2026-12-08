@@ -43,7 +43,8 @@ Nothing here is in force yet. The fork height is not named.
   and later ones are ignored. From H a record signed with the address's current key changes the key.
 - The topic `csd.key` is reserved for key records. A page must never ask a wallet to sign a record in it. A wallet
   that signs one for a page hands the address, and everything at it, to the page's key. Only the wallet's own
-  binding flow makes key records.
+  binding flow makes key records; the Cairn Wallet refuses a page's `propose` or `sealClaim` in `csd.key` since
+  0.3.7, with `KEY_RECORD_REFUSED`.
 
 ## Fees and the smallest output
 
@@ -140,7 +141,6 @@ cairn-sdk 0.9.4:
 Planned for later releases, each when the part it depends on ships:
 
 - provider types for sign-in with the new key, with the Cairn Wallet release that signs in with it;
-- `csd.key` named as reserved in the provider contract;
 - the mark on a waiting reward in the indexer's coin list, documented once the indexer serves it.
 
 Until then, treat this page as the list of what your own code has to handle.
