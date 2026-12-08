@@ -320,9 +320,9 @@ payment. Before you build those `outputs`, corroborate the offer on-chain with
 `await cairn.verifyOfferForFill(offerId, servedOffer, { pay, plannedOutputs, me, tip })`. It merkle-proves the offer's
 Propose into the PoW-verified header chain (from the pinned SPV checkpoint), binds the record to its on-chain
 commitment, derives the payment recipient + seller from the offer's on-chain author (the funding input's
-prevout owner as csd-crypto `recordAuthor` reads it, accepted only when the Propose body carries that owner's
-signature, which the merkle root does not commit: a body served without it has no author yet and answers
-transiently), and, when you pass the resolver-served `offer`, binds its
+prevout owner as csd-crypto `recordAuthor` reads it: below the fork height H, accepted only when the Propose body
+carries that owner's signature, which the merkle root does not commit, so a body served without it has no author yet
+and answers transiently; from H, a new-form input 0 names the coin's owner alone), and, when you pass the resolver-served `offer`, binds its
 payto/seller + fee/rebate/partial terms to the proven ones. It refuses an offer under the creation rules
 cairnx-core `provenOfferRefusal` covers (a Propose outside the `cairnx:v1` settlement domain, a treasury payee,
 an expiry already past when it was mined, and the height-gated record rules such as the v1.3 ban on open
@@ -384,7 +384,7 @@ checking `value <= BigInt(Number.MAX_SAFE_INTEGER)`. Where a param takes a decim
 exact. Never `JSON.stringify` the plan: it throws on a `bigint`. This is best-effort corroboration, not the payment-grade boundary (the Cairn
 Wallet's own on-device fill-SPV in 0.2.60+ is what fails-closed before signing), but a dApp settling real
 value should clear it first. The standalone `preverifyOffer({ light, client, offerId, servedOffer, pay,
-plannedOutputs, me, tip, fillTargetId })` takes an injected light client + tx reader for custom wiring; `bindOfferTerms` / `feeBpsAt`
+plannedOutputs, me, tip, fillTargetId, pqHeight })` takes an injected light client + tx reader for custom wiring; `bindOfferTerms` / `feeBpsAt`
 are the pure term-bind primitives, re-exported from the pinned cairnx-core (single-sourced; the former local
 copies were retired when the pin began exporting them). `bindOfferTerms(servedOffer, terms)` also checks the
 offer's give and want type by default, so `terms` must come from `provenOfferTerms` or from the result's

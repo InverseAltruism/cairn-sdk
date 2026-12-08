@@ -42,8 +42,8 @@ contract couplings and the integration notes. `AGENTS.md` keeps the rules; this 
   Cloudflare, 413), and resolves `ok: false` on the node's refusal (`test/chain-send.test.ts`).
 - `submit.ts`: `classifySubmit`, the one reading of a submit attempt (accepted, duplicate, rejected, in flight),
   exported from the root and `/chain` entries and used by Chain.send and `examples/node-signer.mjs`
-  (`test/submit-classify.test.ts`). csd-client marks every status below 500 `terminal` and puts the status only in
-  its message, so the classifier reads the status from that message and ignores the flag.
+  (`test/submit-classify.test.ts`). csd-client marks every status below 500 `terminal`, so the classifier reads the
+  status (the error's `status` field, else its message) and ignores the flag.
 - `controller.ts`: framework-agnostic reactive store; spoofed-accountsChanged adoption guard.
 - `react.ts`: createCairnHooks(React), zero react dependency.
 - `errors.ts`: CairnError hierarchy with stable codes; SDK_VERSION manually kept == package.json, test-enforced
@@ -124,7 +124,7 @@ self-hosted setups. The chain is the only source of truth; every read carries an
 - `src/connect.ts` is the typed mirror of the contract of cairn-wallet's `window.cairn` provider, which is
   `docs/PROVIDER.md` in the cairn-wallet repo; the wallet error code contract is its `WALLET-ERROR-CODES.md`.
 - mapProviderError and the write wrappers classify every code in WALLET-ERROR-CODES.md
-  (`RESERVATION_UNCONFIRMED` never reaches a page) as retryable, in flight or final. Any wallet code not named in
+  (`RESERVATION_UNCONFIRMED` and `SEAL_UNPROVEN` never reach a page) as retryable, in flight or final. Any wallet code not named in
   `src/errors.ts` is kept on the error as sent, final, so when the wallet adds a code: a retryable one goes into
   `NESTED_TRANSIENT`, a maybe-sent one into the in-flight pair, and a final one needs only its `CairnErrorCode` entry
   and a test in `test/errors.test.ts`. A reply naming a code only the SDK assigns (`SDK_ONLY_CODES`) reads `UNKNOWN`.

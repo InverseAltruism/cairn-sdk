@@ -48,9 +48,11 @@ while H is unset. The default SPV checkpoint does not move (csd-anchors stays at
 - The wallet code `KEY_RECORD_REFUSED` (wallet 0.3.7: a page's `propose` or `sealClaim` in the domain `csd.key`,
   refused before it is queued) is named in the SDK's code list; a provider error with it keeps the code, final
   (`retryable: false`), as every code the SDK does not mark retryable.
-
 - `revealClaim` with an empty or non-string txid rejects with a `CairnError` coded `BAD_REQUEST` (final), as the wallet
   refuses a malformed parameter, where it rejected with `UnsupportedMethodError`; the wallet is not asked.
+- `chain.send` answers `ok: false` before any request for a `signer` that is not a TxSigner (no 20-byte `addr` or no
+  `signInputs`) and for a `pqHeight` that is not a height or null; `preverifyOffer` answers such a `pqHeight` as a
+  final `unverified` refusal before any chain read, where it read the chain and answered a retryable miss.
 
 ### Docs and internal
 
@@ -58,7 +60,6 @@ while H is unset. The default SPV checkpoint does not move (csd-anchors stays at
   site no longer has, so it could not run. The SDK side of `signInWithCsd` stays in `test/connect.test.ts` (the
   nonce shapes refused before the wallet is asked, the reply passed through) and the verifier's domain, nonce and
   replay checks in csd-siwc's own suites.
-
 - The README and the guide name cairnx-replica 0.2.6 and cairnx-core 0.2.14; the guide's pin example names 0.9.4;
   `docs/architecture.md` describes the author rule of the fill-verify surface and when `chain.send` reads the tip.
 - `docs/POST-QUANTUM.md` names the CairnX minimum first among the changes at H, says what 0.9.4 does from H, and

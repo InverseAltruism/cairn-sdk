@@ -262,6 +262,14 @@ await ok("fillEndorsement: a token want is NOT-ENDORSABLE (honest non-endorsemen
     return await at(H) === `ok:${SELLER}` && await at(H + 1) === "soft" && await at(null) === "soft" && await at() === "soft"
       && honest.ok === true && honest.seller === SELLER;   // HAPPY PATH: an old-form signed offer from H still names its seller
   });
+  await ok("[pqHeight] a pqHeight that is not a height (0, -1, NaN) is refused as a caller error before any chain read, not as chain lag", async () => {
+    let reads = 0;
+    const light = { verifyTxInclusion: async () => { reads++; throw new Error("read"); } } as unknown as Parameters<typeof preverifyOffer>[0]["light"];
+    const rs = await Promise.all([0, -1, Number.NaN].map((pqHeight) => preverifyOffer({ light, client: mockClient, offerId: tx.id, pqHeight })));
+    const honest = await preverifyOffer({ light: mockLight(tx.json, tx.phash), client: mockClient, offerId: tx.id, pqHeight: null });
+    return reads === 0 && rs.every((r) => r.ok === false && r.trust === "unverified" && !r.transient && /invalid pqHeight/.test(r.reason ?? ""))
+      && honest.ok === true && honest.seller === SELLER;   // HAPPY PATH: null (H unnamed) is a height setting, not an error
+  });
   await ok("[commitment mismatch] a served appPayloadHash that the record does not hash to is REFUSED (unverified)", async () => {
     const r = await preverifyOffer({ light: mockLight(tx.json, "0x" + "de".repeat(32)), client: mockClient, offerId: tx.id });
     return r.ok === false && r.trust === "unverified";

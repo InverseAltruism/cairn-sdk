@@ -117,7 +117,7 @@ So any CairnX or Uplink record you build pays the larger of the node's price and
   H, and keeps working for whoever still holds its old key.
 - csd-siwc gains `verifySiwcWithKeyRecord`, which a server gives the address's key record. It takes the new key's
   signature and, from H, refuses the curve key for a bound address. Until a verifier uses it, the old key of a bound
-  address still passes there. It is in csd-sdk's source and not in a release this SDK pins yet.
+  address still passes there. csd-siwc 0.1.26 (published on 2026-12-08, the version this SDK pins) exports it.
 
 ## What this SDK does today, and next
 

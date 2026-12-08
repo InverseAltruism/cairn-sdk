@@ -135,6 +135,15 @@ console.log("Chain.send signs with priv or a signer, and takes the caller's heig
   const from = await given.chain.send({ ...base, priv: PRIV, outputs: [{ to: TO, value: 5_000 }], pqHeight: 50, height: 50 });
   ok("a height the caller gives is used and no tip is read: below H the small output builds, at H it is refused",
     at.ok === true && from.ok === false && /an output of 5000 base units/.test(from.error ?? "") && !given.seen.some((x) => x.endsWith("/tip")));
+  const bad = rpc(REAL, accepted);
+  const nullSigner = await bad.chain.send({ ...base, signer: null } as never);
+  const noAddr = await bad.chain.send({ ...base, signer: { addr: "not-an-addr", signInputs: () => [] } } as never);
+  const noSign = await bad.chain.send({ ...base, signer: { addr: FROM } } as never);
+  const zeroH = await bad.chain.send({ ...base, priv: PRIV, pqHeight: 0 });
+  const nanH = await bad.chain.send({ ...base, priv: PRIV, pqHeight: Number.NaN });
+  ok("a null or malformed signer, or a pqHeight that is not a height, signs nothing, throws nothing and asks the node nothing",
+    [nullSigner, noAddr, noSign].every((r) => r.ok === false && /signer must be a TxSigner/.test(r.error ?? ""))
+    && [zeroH, nanH].every((r) => r.ok === false && /pqHeight must be a height/.test(r.error ?? "")) && bad.seen.length === 0);
 }
 
 console.log("Chain.send reads the submit through classifySubmit:");

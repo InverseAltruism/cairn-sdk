@@ -26,7 +26,7 @@
 // surfaces the discriminated `fillEndorsement` / `fillOutputPlan` successors (keeping the deprecated,
 // behavior-frozen `fillIsSafe` / `requiredFillOutputs` / `previewFill` exported for existing consumers).
 import { rpcTxToTx, type RpcTxJson } from "@inversealtruism/csd-client";
-import { txid, payloadHash, PQ_HEIGHT } from "@inversealtruism/csd-codec";
+import { txid, payloadHash, PQ_HEIGHT, isPqHeight } from "@inversealtruism/csd-codec";
 import { recordAuthor } from "@inversealtruism/csd-crypto";
 import {
   parseRecord, feeBpsAt, bindOfferTerms, provenOfferTerms, provenOfferRefusal, fillOutputPlan, isTokenWant,
@@ -319,6 +319,8 @@ export async function preverifyOffer(opts: {
   if (!HASH.test(id)) return { ok: false, trust: "unverified", reason: "invalid offer id" };
   const fill = fillInputs(opts);
   if (typeof fill === "string") return { ok: false, trust: "unverified", reason: fill };
+  const pqHeight = opts.pqHeight === undefined ? PQ_HEIGHT : opts.pqHeight;
+  if (!isPqHeight(pqHeight)) return { ok: false, trust: "unverified", reason: "invalid pqHeight: a height above 0, or null while H is unnamed" };
 
   let incl: InclusionResult;
   try { incl = await opts.light.verifyTxInclusion(id); }
@@ -347,7 +349,7 @@ export async function preverifyOffer(opts: {
   if (String(payloadHash(rec)).toLowerCase() !== String(incl.appPayloadHash).toLowerCase())
     return { ok: false, trust: "unverified", reason: "the offer record doesn't match the on-chain (merkle-proven) commitment" };
 
-  const seller = await provenAuthor(opts.client, provenTx, blockHeight, opts.pqHeight === undefined ? PQ_HEIGHT : opts.pqHeight);
+  const seller = await provenAuthor(opts.client, provenTx, blockHeight, pqHeight);
   if (!seller) return { ok: false, trust: "verified", transient: true, blockHeight, reason: "couldn't prove the offer's on-chain author yet; the chain view may be catching up, try again" };
   // The cast is sound: rec passed the t==="offer" payload-hash-bound guard above; parseRecord's widened
   // partial type simply lacks the OfferRecord brand the pinned signatures demand.

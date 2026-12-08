@@ -65,8 +65,9 @@ function describeBody(v: unknown): string {
   return `a ${typeof v}`;
 }
 
-// csd-client's error for a non-2xx answer carries the status only in its message, "POST /tx/submit \u2192 HTTP 413".
-// Its `terminal` flag covers every status below 500, 408 included, so the flag is not read as a refusal.
+// csd-client's error for a non-2xx answer carries the status as `status` and in its message,
+// "POST /tx/submit \u2192 HTTP 413" (an older release in the message alone). Its `terminal` flag covers every
+// status below 500, 408 included, so the flag is not read as a refusal.
 const CLIENT_STATUS = /^[A-Z]+ \/\S* \u2192 HTTP (\d{3})$/;
 
 // The HTTP status of a thrown submit error: an integer `status` field (HttpError), else csd-client's message.

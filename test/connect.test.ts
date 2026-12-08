@@ -112,8 +112,10 @@ console.log("=== connector: method wrappers + error mapping ===");
   await okThrows("'unsupported dApp method' → UnsupportedMethodError", () => unsupW.attest({ proposalId: "p", score: 1, confidence: 1, fee: 1 }), UnsupportedMethodError);
 
   for (const bad of ["", 7, null]) {
-    const e = await new WalletConnection(mockProvider()).revealClaim(bad as never).then(() => null, (x: unknown) => x);
-    ok(`revealClaim(${JSON.stringify(bad)}) rejects BAD_REQUEST, final, nothing asked`, e instanceof CairnError && e.code === "BAD_REQUEST" && e.retryable === false && !(e instanceof UnsupportedMethodError));
+    let asked = 0;
+    const p = mockProvider({ revealClaim: () => { asked++; return Promise.resolve({ ok: true, result: { txid: "0x" + "00".repeat(32) } }); } } as unknown as Partial<CairnProvider>);
+    const e = await new WalletConnection(p).revealClaim(bad as never).then(() => null, (x: unknown) => x);
+    ok(`revealClaim(${JSON.stringify(bad)}) rejects BAD_REQUEST, final, nothing asked`, e instanceof CairnError && e.code === "BAD_REQUEST" && e.retryable === false && !(e instanceof UnsupportedMethodError) && asked === 0);
   }
 }
 

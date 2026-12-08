@@ -80,12 +80,19 @@ export type { VerifiedHeader, InclusionResult, ReorgResult, TrustLevel } from "@
 import { CsdClient, verifyInputValues } from "@inversealtruism/csd-client";
 import { LightClient } from "@inversealtruism/csd-light";
 import { buildSendVerified, type Utxo, type BuildResult, type SignWith } from "@inversealtruism/csd-tx";
-import { addrFromPriv } from "@inversealtruism/csd-crypto";
-import { PQ_HEIGHT } from "@inversealtruism/csd-codec";
+import { addrFromPriv, isValidAddr } from "@inversealtruism/csd-crypto";
+import { PQ_HEIGHT, isPqHeight } from "@inversealtruism/csd-codec";
 import type { RpcSubmit } from "@inversealtruism/csd-client";
 import { CairnError, SubmitInFlightError } from "./errors.js";
 import type { FetchLike } from "./http.js";
 import { classifySubmit, type SubmitVerdict } from "./submit.js";
+
+/** A caller's signer checked before any request: an object with a 20-byte `addr` and a `signInputs` function. */
+function isTxSigner(s: unknown): boolean {
+  if (typeof s !== "object" || s === null) return false;
+  const { addr, signInputs } = s as { addr?: unknown; signInputs?: unknown };
+  return typeof addr === "string" && isValidAddr(addr) && typeof signInputs === "function";
+}
 
 export { classifySubmit } from "./submit.js";
 export type { SubmitOutcome, SubmitVerdict } from "./submit.js";
@@ -151,8 +158,11 @@ export class Chain {
     const by: SignWith | null = p.priv !== undefined && p.signer === undefined ? { priv: p.priv }
       : p.signer !== undefined && p.priv === undefined ? { signer: p.signer } : null;
     if (!by) return { ok: false, error: "give priv or signer, exactly one of the two; nothing was signed" };
-    const from = by.signer ? by.signer.addr : addrFromPriv(by.priv);
+    if (by.priv === undefined && !isTxSigner(by.signer))
+      return { ok: false, error: "signer must be a TxSigner with a 20-byte addr and signInputs; nothing was signed" };
     const h = p.pqHeight === undefined ? PQ_HEIGHT : p.pqHeight;
+    if (!isPqHeight(h)) return { ok: false, error: "pqHeight must be a height above 0, or null while H is unnamed; nothing was signed" };
+    const from = by.signer ? by.signer.addr : addrFromPriv(by.priv);
     const [u, height] = await Promise.all([
       this.client.utxos(from),
       p.height !== undefined || h === null ? p.height : this.client.tip().then((t) => t.height + 1),
