@@ -305,6 +305,15 @@ console.log("\nthe offer's proven fee from H:");
     const rs = [await check(unread, H), await check(unread, H, throwing)];
     return rs.every((r) => r.ok === false && r.trust === "verified" && r.transient === true && /prove the offer's fee/.test(r.reason ?? ""));
   });
+  await ok("[fee] an offer at H whose source reads but does not bind to its input is transient, not refused or passed", async () => {
+    // The true fee is 7, under the minimum; the second input's id is answered with a richer registered source.
+    const low = proposeTx(SELLER_KEY, rec, 34, DOMAIN, 9_000_000, [1000, 7]);
+    const second = String(low.json.inputs[1]!.prev_txid).toLowerCase();
+    const rich = String(unread.json.inputs[0]!.prev_txid);
+    const wrong = { async tx(id: string) { return mockClient.tx(String(id).toLowerCase() === second ? rich : id); } };
+    const r = await check(low, H, wrong);
+    return r.ok === false && r.trust === "verified" && r.transient === true && /prove the offer's fee/.test(r.reason ?? "");
+  });
   await ok("[fee] below H and with H null no source past input 0's is read and the fee decides nothing (one read a call)", async () => {
     const out: boolean[] = [];
     for (const [t, pq] of [[under, H + 1], [under, null], [unread, H + 1], [unread, null], [atMin, null]] as const) {

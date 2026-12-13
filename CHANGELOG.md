@@ -4,8 +4,9 @@
 
 Dependencies move to the csd-sdk packages published on 2026-12-12. From the fork height H the fill check proves the
 offer's fee and judges it by the CairnX minimum. H comes from csd-codec `PQ_HEIGHT`, which is null in this release, so
-every answer of the fill check and every signed byte is 0.9.4's while H is unset. The default SPV checkpoint does not
-move (csd-anchors stays at 0.1.2).
+every answer of the fill check and every signed byte is 0.9.4's while H is unset, except that a Propose in `csd.key`
+through the re-exported builders is no longer signed (below). The default SPV checkpoint does not move (csd-anchors
+stays at 0.1.2).
 
 ### Changed
 
@@ -23,11 +24,16 @@ move (csd-anchors stays at 0.1.2).
   `@inversealtruism/cairnx-replica` 0.2.10 (and the dev dependency), exact; an app that imports `/replica` installs it
   with cairnx-core 0.2.18. What moves for a caller of this package's re-exports:
   - `buildPropose` and `buildProposeVerified` (csd-tx 0.1.30) refuse a Propose in the key topic `csd.key` at every
-    height, nothing signed; every other topic signs the same bytes. Each `build*` reads its options once.
+    height, H unset included, and sign nothing, where 0.9.4 signed it; every other topic signs the same bytes. A key
+    record is built with `buildKeyRecordVerified` of `@inversealtruism/csd-tx` 0.1.30, imported from csd-tx directly:
+    this package does not re-export it. Each `build*` reads its options once.
   - `/replica` (cairnx-replica 0.2.10): `dryRun(tx, author, { fee })` takes the fee the tried transaction pays, and
-    from H a try without one is `INPUT_INVALID`; `pinned` resolves a log whose events from H carry their fees; the
-    Scanner fails a scan of a record from H whose indexer row and `/tx` answer give two heights. Without a fee, below
-    H and while H is null, each answers as before.
+    from H a try without one is `INPUT_INVALID`; `pinned` resolves a log whose events from H carry their fees.
+    Without a fee, below H and while H is null, each answers as before.
+  - `/replica`, additive (cairnx-replica 0.2.7): from H the block reads (`nodeBlocks`, `hostedBlocks`, `readBlocks`)
+    bind each event's fee from the source transaction of every input, and `BoundBlock` gains `fees`.
+  - cairnx-replica's own `./server` entry, which this package does not re-export: the Scanner fails a scan of a
+    record from H whose indexer row and `/tx` answer give two heights.
   - `RpcSubmit.code` (csd-client 0.1.27) documents the node code `old_key`; `classifySubmit` passes it on as it does
     every code.
 
