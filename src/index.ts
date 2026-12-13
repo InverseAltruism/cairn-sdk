@@ -370,12 +370,13 @@ export class Cairn {
    * non-partial offer, and opts.plannedOutputs to bind your planned per-address sums to it before signing; build
    * EXACTLY the outputPlan, never resolver-served outputs. Pass opts.me (your address) and opts.tip (the chain tip
    * height) with pay to have cairnx-core's fillEndorsement and offerFillTooLate judge the fill for you at that tip; without them `ok`
-   * says the offer record is proven, not that you can fill it now.
+   * says the offer record is proven, not that you can fill it now. opts.pqHeight is H, as preverifyOffer takes it
+   * (csd-codec `PQ_HEIGHT` when omitted).
    */
   async verifyOfferForFill(
     offerId: string,
     servedOffer?: unknown,
-    opts?: { pay?: bigint | string | number; plannedOutputs?: Record<string, bigint | string | number>; me?: string; tip?: number; fillTargetId?: string },
+    opts?: { pay?: bigint | string | number; plannedOutputs?: Record<string, bigint | string | number>; me?: string; tip?: number; fillTargetId?: string; pqHeight?: number | null },
   ): Promise<OfferFillCheck> {
     // MF-03: the reseed also covers the fill path. preverifyOffer's own catch (fillverify.ts) otherwise
     // eats a structural (reorg) throw and reports transient forever, so we hand it a light handle whose
@@ -409,6 +410,7 @@ export class Cairn {
     return preverifyOffer({
       light, client: this.chain.client, offerId, servedOffer,
       pay: opts?.pay, plannedOutputs: opts?.plannedOutputs, me: opts?.me, tip: opts?.tip, fillTargetId: opts?.fillTargetId,
+      pqHeight: opts?.pqHeight,
     });
   }
 

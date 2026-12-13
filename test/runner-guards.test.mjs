@@ -82,7 +82,8 @@ ok("a top-level SKIP: line is SKIPPED, an indented one is not", () => {
     "indentskip.test.mjs": "console.log('      (SKIP: looks like a skip but is not)');\n",
   });
   try {
-    const r = runRunner(dir);
+    // CAIRN_E2E_REQUIRED unset here, whatever the caller's environment holds (pnpm test:named sets it).
+    const r = runRunner(dir, { CAIRN_E2E_REQUIRED: "" });
     assert.match(r.stdout, /1 SKIPPED/, "exactly one file should be classified SKIPPED");
     assert.match(r.stdout, /topskip\.test\.mjs/, "the top-level SKIP file is the skipped one");
     assert.doesNotMatch(r.stdout.split("SKIPPED (unmet prereq")[1] || "", /indentskip/, "an indented skip must NOT be classified SKIPPED");

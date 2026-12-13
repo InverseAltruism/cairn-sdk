@@ -11,7 +11,8 @@ const chainEntry = require("./dist/chain.cjs");
 let pass = 0, fail = 0;
 const ok = async (name, fn) => { try { await fn(); pass++; console.log("  ✓", name); } catch (e) { fail++; console.log("  ✗", name, "\n      ", e.message); } };
 
-// A stub RPC: one coin the signer owns, served with its real txid, and a submit answered 502.
+// A stub RPC: one coin the signer owns, served with its real txid, a tip (read once csd-codec names H), and a submit
+// answered 502.
 const PRIV = "0x" + "44".repeat(32);
 const from = chainEntry.addrFromPriv(PRIV).toLowerCase();
 const src = { version: 1, locktime: 0, inputs: [{ prev_txid: "0x" + "00".repeat(32), vout: 0xffffffff, script_sig: "0x01020304" }], outputs: [{ value: 10_000_000_000, script_pubkey: from }], app: { type: "None" } };
@@ -22,6 +23,7 @@ const fetch = async (u) => {
   if (url.includes(`/utxos/${from}`)) return j(200, { utxos: [{ txid: id, vout: 0, value: 10_000_000_000, confirmations: 10 }], confirmed_balance: 10_000_000_000 });
   if (url.endsWith(`/tx/${id}`)) return j(200, { ok: true, height: 100, tx: src });
   if (url.endsWith("/tx/submit")) return j(502, { ok: false, error: "node unreachable" });
+  if (url.endsWith("/tip")) return j(200, { tip: "0x" + "77".repeat(32), height: 100, chainwork: "0x1" });
   return j(404, {});
 };
 

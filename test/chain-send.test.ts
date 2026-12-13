@@ -3,6 +3,7 @@
 // fails after signing keeps the signed txid, and a 4xx refusal is final. Offline.
 import { CairnError, Chain, SubmitInFlightError } from "../src/index.js";
 import { addrFromPriv, txid, rpcTxToTx } from "../src/chain.js";
+import { PQ_HEIGHT } from "@inversealtruism/csd-codec";
 
 let pass = 0, fail = 0;
 const ok = (n: string, c: boolean) => { c ? pass++ : fail++; console.log(`  ${c ? "PASS" : "FAIL"} ${n}`); };
@@ -110,11 +111,16 @@ console.log("Chain.send builds for the next block under H:");
   const before = rpc(REAL, accepted);
   const small = await before.chain.send({ priv: PRIV, outputs: [{ to: TO, value: 5_000 }], fee: 1_000_000, pqHeight: TIP + 2, broadcast: false });
   ok("H after the next block: the rules before H, the same output builds", small.ok === true);
-  // H unnamed (csd-codec PQ_HEIGHT today): no tip read, the bytes of an explicit null.
+  // H omitted is csd-codec's PQ_HEIGHT: the bytes of passing it, and a /tip read per send only once it is named.
+  const dflt = rpc(REAL, accepted);
+  const a = await dflt.chain.send({ priv: PRIV, outputs: [{ to: TO, value: 100_000_000 }], fee: 1_000_000, broadcast: false });
+  const b = await dflt.chain.send({ priv: PRIV, outputs: [{ to: TO, value: 100_000_000 }], fee: 1_000_000, broadcast: false, pqHeight: PQ_HEIGHT });
+  ok(`H omitted is csd-codec's PQ_HEIGHT (${PQ_HEIGHT}): the same signed bytes, ${PQ_HEIGHT === null ? "no" : "one"} /tip read a send`,
+    tips(dflt.seen) === (PQ_HEIGHT === null ? 0 : 2) && a.ok === true && JSON.stringify(a.nodeJson) === JSON.stringify(b.nodeJson));
+  // H null stated: no tip read; the default builds for block 101, before H, so the bytes match.
   const unnamed = rpc(REAL, accepted);
-  const a = await unnamed.chain.send({ priv: PRIV, outputs: [{ to: TO, value: 100_000_000 }], fee: 1_000_000, broadcast: false });
-  const b = await unnamed.chain.send({ priv: PRIV, outputs: [{ to: TO, value: 100_000_000 }], fee: 1_000_000, broadcast: false, pqHeight: null });
-  ok("H unnamed: no /tip read, and the same signed bytes as an explicit null", tips(unnamed.seen) === 0 && a.ok === true && JSON.stringify(a.nodeJson) === JSON.stringify(b.nodeJson));
+  const c = await unnamed.chain.send({ priv: PRIV, outputs: [{ to: TO, value: 100_000_000 }], fee: 1_000_000, broadcast: false, pqHeight: null });
+  ok("H null: no /tip read, and the signed bytes of the default below H", tips(unnamed.seen) === 0 && c.ok === true && JSON.stringify(c.nodeJson) === JSON.stringify(a.nodeJson));
 }
 
 console.log("Chain.send signs with priv or a signer, and takes the caller's height:");
@@ -199,9 +205,9 @@ console.log("the verified propose and attest builders on the /chain subpath:");
     const { chain } = rpc(200_000_000, accepted);
     const utxos = [{ txid: SRC_ID, vout: 0, value: 200_000_000, confirmations: 10 }];
     const verify = (inputs: { txid: string; vout: number }[]) => (chainSubpath.verifyInputValues as (c: unknown, i: unknown) => Promise<unknown>)(chain.client, inputs);
-    const p = await propose({ domain: "example:v1", payloadHash: "0x" + "11".repeat(32), uri: "{}", expiresEpoch: 5000, fee: 25_000_000, utxos, priv: PRIV, verify });
+    const p = await propose({ domain: "example:v1", payloadHash: "0x" + "11".repeat(32), uri: "{}", expiresEpoch: 5000, fee: 25_000_000, utxos, priv: PRIV, verify, height: TIP + 1 });
     ok("buildProposeVerified over an under-reported coin: change from the committed value, fee as asked", p.ok === true && p.change === REAL - 25_000_000 && p.fee === 25_000_000);
-    const a = await attest({ proposalId: "0x" + "22".repeat(32), score: 1, confidence: 1, fee: 5_000_000, utxos, priv: PRIV, verify });
+    const a = await attest({ proposalId: "0x" + "22".repeat(32), score: 1, confidence: 1, fee: 5_000_000, utxos, priv: PRIV, verify, height: TIP + 1 });
     ok("buildAttestVerified over an under-reported coin: change from the committed value, fee as asked", a.ok === true && a.change === REAL - 5_000_000 && a.fee === 5_000_000);
   }
 }
