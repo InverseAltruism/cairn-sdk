@@ -96,7 +96,7 @@ So any CairnX or Uplink record you build pays the larger of the node's price and
 - From H the node's list of available coins leaves waiting rewards out. A balance summed from that list drops by up
   to 100 blocks of rewards on the day.
 - If you pick coins from any other list, leave out a reward with fewer than 100 confirmations. csd-tx `selectInputs`
-  (0.1.28) does so from H when given the next block's height and H; before H it takes a reward at one confirmation.
+  (0.1.30) does so from H when given the next block's height and H; before H it takes a reward at one confirmation.
 
 ## Keys, backups and deposit addresses
 
@@ -117,22 +117,25 @@ So any CairnX or Uplink record you build pays the larger of the node's price and
   H, and keeps working for whoever still holds its old key.
 - csd-siwc gains `verifySiwcWithKeyRecord`, which a server gives the address's key record. It takes the new key's
   signature and, from H, refuses the curve key for a bound address. Until a verifier uses it, the old key of a bound
-  address still passes there. csd-siwc 0.1.26 (published on 2026-12-08, the version this SDK pins) exports it.
+  address still passes there. csd-siwc 0.1.27 (published on 2026-12-12, the version this SDK pins) exports it.
 
 ## What this SDK does today, and next
 
-cairn-sdk 0.9.4:
+cairn-sdk 0.9.5:
 
 - The fill check (`preverifyOffer`, `verifyOfferForFill`) names an offer's author with csd-crypto `recordAuthor` and
   H from csd-codec `PQ_HEIGHT` (`preverifyOffer` takes `pqHeight` to name another). Below H, and while H is unset, the
   author is the owner of the coin input 0 spends when input 0 carries that owner's signature. From H the coin's
   owner is the author without a signature check only when input 0 carries the new form (7,889 bytes, the first byte
-  1); an input 0 in the old 99-byte form still needs the owner's curve signature.
+  1); an input 0 in the old 99-byte form still needs the owner's curve signature. From H the offer is admitted only on
+  its fee, proven from the source transaction of every input (cairnx-core `feeFromSources`, each source bound by its
+  recomputed txid) and judged by cairnx-core `provenOfferRefusal`: a fee under the CairnX minimum is refused, and a
+  source that does not read answers transiently. Below H, and while H is unset, no source past input 0's is read.
 - `chain.send` builds for the `height` you give or, once H is named (`pqHeight`, csd-codec `PQ_HEIGHT` by default),
   the block after the node's tip, under that block's rules (the fee floor, the smallest output and the reward wait
   from H). It signs with a key or with a `signer` such as csd-slh's `slhTxSigner`. While H is unset and no height is
   given it reads no tip and signs the bytes 0.9.3 signed.
-- The builders it re-exports (csd-tx 0.1.28) know the floors of H. Each takes `height`, the block it builds for, and
+- The builders it re-exports (csd-tx 0.1.30) know the floors of H. Each takes `height`, the block it builds for, and
   `pqHeight`; with H named and no height they refuse. They take the caller's fee for a record and do not add the
   CairnX minimum.
 - The provider error `KEY_RECORD_REFUSED` (wallet 0.3.7) is named: a page's record in `csd.key`, which the wallet
