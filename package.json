@@ -1,6 +1,6 @@
 {
   "name": "@inversealtruism/cairn-sdk",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "description": "The Compute Substrate dApp kit: one cohesive toolkit to connect the Cairn Wallet, read the chain, the indexer and .csd names, verify self-certifying content, and resolve .csd names. Composes the published csd-* primitives.",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -109,6 +109,7 @@
     "lint": "biome lint --max-diagnostics=none .",
     "check:dashes-paths": "node scripts/check-dashes-paths.mjs",
     "test": "node test/run.mjs",
+    "test:named": "node scripts/named-run.mjs",
     "test:live": "node examples/read-only.mjs && node test/e2e/e2e-read.mjs",
     "test:live:wallet": "xvfb-run -a node test/e2e/e2e-wallet-connect.mjs",
     "build:example": "node scripts/build-example.mjs",

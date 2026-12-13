@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.6
+
+No dependency moves; every signed byte and every fill-check answer without the new option is 0.9.5's. The tests state
+the fork height H they mean, so the release whose csd-codec names H and K changes only the number and the pins.
+
+### Changed
+
+- `verifyOfferForFill` takes `opts.pqHeight` and passes it to `preverifyOffer`, so a caller (a test network) can name
+  an H that csd-codec `PQ_HEIGHT` does not; omitted, it is `PQ_HEIGHT` as before.
+- `pnpm test:named` (`scripts/named-run.mjs`) runs the unit suites with csd-codec's `PQ_HEIGHT` and `KEY_RECORDS_FROM`
+  set to 176,000 and 175,000 in every process, `node_modules` left as installed. It is not part of CI. Under it the
+  fill check is tested with a caller's H above `PQ_HEIGHT` and a record between the two: the offer passes on the
+  rules before H, with one read.
+
 ## 0.9.5
 
 Dependencies move to the csd-sdk packages published on 2026-12-12. From the fork height H the fill check proves the

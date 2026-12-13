@@ -121,10 +121,10 @@ So any CairnX or Uplink record you build pays the larger of the node's price and
 
 ## What this SDK does today, and next
 
-cairn-sdk 0.9.5:
+cairn-sdk 0.9.6:
 
 - The fill check (`preverifyOffer`, `verifyOfferForFill`) names an offer's author with csd-crypto `recordAuthor` and
-  H from csd-codec `PQ_HEIGHT` (`preverifyOffer` takes `pqHeight` to name another). Below H, and while H is unset, the
+  H from csd-codec `PQ_HEIGHT` (both take `pqHeight` to name another, such as a test network's). Below H, and while H is unset, the
   author is the owner of the coin input 0 spends when input 0 carries that owner's signature. From H the coin's
   owner is the author without a signature check only when input 0 carries the new form (7,889 bytes, the first byte
   1); an input 0 in the old 99-byte form still needs the owner's curve signature. From H the offer is admitted only on

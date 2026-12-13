@@ -317,7 +317,8 @@ RPC that forwards a transaction and answers with a refusal invites a new send, w
 **Filling an offer (F13, diligent-dApp pre-verify):** `fillOffer` is resolver-trusted at this SDK layer:
 the SDK does NOT SPV-verify the `outputs` you hand the wallet, so a lying resolver could redirect the
 payment. Before you build those `outputs`, corroborate the offer on-chain with
-`await cairn.verifyOfferForFill(offerId, servedOffer, { pay, plannedOutputs, me, tip })`. It merkle-proves the offer's
+`await cairn.verifyOfferForFill(offerId, servedOffer, { pay, plannedOutputs, me, tip })` (`pqHeight` names H where
+csd-codec `PQ_HEIGHT` does not, as on a test network). It merkle-proves the offer's
 Propose into the PoW-verified header chain (from the pinned SPV checkpoint), binds the record to its on-chain
 commitment, derives the payment recipient + seller from the offer's on-chain author (the funding input's
 prevout owner as csd-crypto `recordAuthor` reads it: below the fork height H, accepted only when the Propose body

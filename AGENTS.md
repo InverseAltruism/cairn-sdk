@@ -21,6 +21,7 @@ pnpm lint                       # Biome, four rules only (biome.json; test/lint-
 pnpm check:dashes-paths         # em dashes in docs, sibling-checkout reads in code (CI runs both)
 pnpm build                      # tsup, 9 entrypoints; before pnpm test: one suite checks the built dist/
 pnpm test                       # offline unit suites (test/run.mjs, every test/*.test.{ts,mjs})
+pnpm test:named                 # the same with csd-codec's H and K named (176,000, 175,000); not in CI
 pnpm test:live                  # examples/read-only.mjs + test/e2e/e2e-read.mjs vs live mainnet
 pnpm test:live:wallet           # wallet connector e2e (opt-in: Xvfb, Chromium, ../cairn-wallet/dist or WALLET_EXT)
 pnpm build:example              # esbuild JS API (not the CLI shim; it ELF-errors under pnpm)

@@ -55,7 +55,8 @@ await ok("the module examples load in Node by the package name", async () => {
 await ok("node-signer: an omitted propose or attest fee gets the CairnX minimum, as the browser wallet's does", async () => {
   const { makeKeyWallet } = await import(pathToFileURL(join(root, "examples", "node-signer.mjs")).href);
   // One coin the stub cannot prove, so every build stops at input verification, after the fee check.
-  const cairn = { chain: { client: {}, utxos: async () => ({ utxos: [{ txid: `0x${"aa".repeat(32)}`, vout: 0, value: 10_000_000_000, confirmations: 10, coinbase: false }] }), submit: async () => ({ ok: true }) } };
+  // tip: node-signer reads it once csd-codec names H; it builds for block 101, before H.
+  const cairn = { chain: { client: {}, tip: async () => ({ height: 100 }), utxos: async () => ({ utxos: [{ txid: `0x${"aa".repeat(32)}`, vout: 0, value: 10_000_000_000, confirmations: 10, coinbase: false }] }), submit: async () => ({ ok: true }) } };
   const w = makeKeyWallet("11".repeat(32), cairn);
   const calls = [
     ["propose", { domain: "d", payloadHash: `0x${"ab".repeat(32)}`, uri: "u", expiresEpoch: 10 }],
