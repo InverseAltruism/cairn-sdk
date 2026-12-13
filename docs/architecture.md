@@ -102,6 +102,10 @@ self-hosted setups. The chain is the only source of truth; every read carries an
   source tx of the coin its input 0 spends and `{ height: the inclusion height, pqHeight }`, H from `preverifyOffer`'s
   `pqHeight` or csd-codec `PQ_HEIGHT`: below H, and while H is null, input 0 must also carry the owner's signature;
   from H the coin alone names the author only for a new-form input 0. A missing author is transient, never a refusal.
+- From H the offer's fee is cairnx-core `feeFromSources` over the source tx of every input (each read once a call,
+  input 0's shared with the author) and goes with H to `provenOfferRefusal`, which refuses a fee under the CairnX
+  minimum. A fee that does not prove (a source unread or not bound) is transient. Below H, and while H is null, no
+  fee is read or passed, so the verdict is the one without it.
 - `preverifyOffer` judges a fill over the proven record plus the served running state (status, a partial offer's paid
   and delivered, the claim or reservation). A served status other than open refuses; a partial offer is never sized,
   but a pay `previewFill` says delivers nothing refuses; `me` and `tip` add `fillEndorsement`, `offerFillTooLate` and

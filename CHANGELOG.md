@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.9.5
+
+Dependencies move to the csd-sdk packages published on 2026-12-12. From the fork height H the fill check proves the
+offer's fee and judges it by the CairnX minimum. H comes from csd-codec `PQ_HEIGHT`, which is null in this release, so
+every answer of the fill check and every signed byte is 0.9.4's while H is unset, except that a Propose in `csd.key`
+through the re-exported builders is no longer signed (below). The default SPV checkpoint does not move (csd-anchors
+stays at 0.1.2).
+
+### Changed
+
+- `preverifyOffer` and `verifyOfferForFill`, from H: the offer's fee is cairnx-core `feeFromSources` over the source
+  transaction of every input, each bound to its outpoint by its recomputed txid, and goes with H (`{ pqHeight }`) to
+  cairnx-core `provenOfferRefusal`. An offer whose fee is under `CONVENTION_MIN_FEE_PROPOSE` (0.25 CSD) is refused,
+  final; an offer whose fee does not prove (a source that does not read or does not bind) answers `ok: false`,
+  `trust: "verified"`, `transient: true`, "couldn't prove the offer's fee". A call reads each distinct source once,
+  input 0's shared with the author. Below H, and while H is null, no source past input 0's is read and no fee is
+  passed: over the 68 records of `test/fixtures/proven-terms-corpus.json`, each as a signed Propose with four funding
+  shapes, with and without the served offer, with H null and with H omitted (1,088 calls), every answer equals the
+  published 0.9.4's.
+- `@inversealtruism/cairnx-api` 1.0.8, `cairnx-core` 0.2.18, `csd-client` 0.1.27, `csd-codec` 0.1.23, `csd-crypto`
+  0.1.26, `csd-light` 0.1.34, `csd-tx` 0.1.30, exact; dev `csd-siwc` 0.1.27. The optional peer
+  `@inversealtruism/cairnx-replica` 0.2.10 (and the dev dependency), exact; an app that imports `/replica` installs it
+  with cairnx-core 0.2.18. What moves for a caller of this package's re-exports:
+  - `buildPropose` and `buildProposeVerified` (csd-tx 0.1.30) refuse a Propose in the key topic `csd.key` at every
+    height, H unset included, and sign nothing, where 0.9.4 signed it; every other topic signs the same bytes. A key
+    record is built with `buildKeyRecordVerified` of `@inversealtruism/csd-tx` 0.1.30, imported from csd-tx directly:
+    this package does not re-export it. Each `build*` reads its options once.
+  - `/replica` (cairnx-replica 0.2.10): `dryRun(tx, author, { fee })` takes the fee the tried transaction pays, and
+    from H a try without one is `INPUT_INVALID`; `pinned` resolves a log whose events from H carry their fees.
+    Without a fee, below H and while H is null, each answers as before.
+  - `/replica`, additive (cairnx-replica 0.2.7): from H the block reads (`nodeBlocks`, `hostedBlocks`, `readBlocks`)
+    bind each event's fee from the source transaction of every input, and `BoundBlock` gains `fees`.
+  - cairnx-replica's own `./server` entry, which this package does not re-export: the Scanner fails a scan of a
+    record from H whose indexer row and `/tx` answer give two heights.
+  - `RpcSubmit.code` (csd-client 0.1.27) documents the node code `old_key`; `classifySubmit` passes it on as it does
+    every code.
+
 ## 0.9.4
 
 Wallet contract: as in 0.9.3, plus the code `KEY_RECORD_REFUSED` of wallet 0.3.7 (`test/types/wallet-codes.ts` names it).

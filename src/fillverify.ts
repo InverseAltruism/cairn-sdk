@@ -31,7 +31,7 @@ import { recordAuthor } from "@inversealtruism/csd-crypto";
 import {
   parseRecord, feeBpsAt, bindOfferTerms, provenOfferTerms, provenOfferRefusal, fillOutputPlan, isTokenWant,
   fillEndorsement, fillIsSafe, requiredFillOutputs, previewFill, offerExpiryHeightOf, offerFillTooLate, FILL_TIP_MARGIN,
-  fillTargetId as fillTargetOf, type MintedProvenOfferTerms, type OfferState,
+  feeFromSources, fillTargetId as fillTargetOf, type MintedProvenOfferTerms, type OfferState,
 } from "@inversealtruism/cairnx-core";
 import type { InclusionResult } from "@inversealtruism/csd-light";
 
@@ -138,26 +138,65 @@ function bindPlannedSums(
   return undefined;
 }
 
+type SourceTx = ReturnType<typeof rpcTxToTx>;
+// The source tx of each coin the offer spends, read at most once per call: null when the read fails or its body does not
+// parse. Whether it is the coin's source is decided by its consumer, which recomputes its txid.
+function sourceReader(client: { tx(id: string): Promise<unknown> }): (id: string) => Promise<SourceTx | null> {
+  const memo = new Map<string, Promise<SourceTx | null>>();
+  const read = async (id: string): Promise<SourceTx | null> => {
+    let info: unknown;
+    try { info = await client.tx(id); } catch { return null; }
+    const body = ((info as { tx?: RpcTxJson })?.tx ?? info) as RpcTxJson | undefined;
+    if (!body || !Array.isArray(body.outputs) || !Array.isArray(body.inputs)) return null;
+    try { return rpcTxToTx(body); } catch { return null; }
+  };
+  return (id) => {
+    const key = String(id).toLowerCase();
+    let p = memo.get(key);
+    if (!p) { p = read(String(id)); memo.set(key, p); }
+    return p;
+  };
+}
+
 // The offer's author: csd-crypto `recordAuthor` over the proven Propose and the source tx of the coin its input 0 spends
 // (recordAuthor recomputes that tx's txid and requires it to be the outpoint). Below H, and while H is null, input 0
 // must carry the coin owner's signature, because the Propose's scriptSig is not merkle-committed; from H the coin
 // alone names the author only when input 0 has the new form's shape.
 // Returns the lowercased 0x-addr, or null on any miss, mismatch, coinbase or unsigned body.
 async function provenAuthor(
-  client: { tx(id: string): Promise<unknown> },
-  provenTx: ReturnType<typeof rpcTxToTx>,
+  source: (id: string) => Promise<SourceTx | null>,
+  provenTx: SourceTx,
   height: number,
   pqHeight: number | null,
 ): Promise<string | null> {
   const in0 = provenTx.inputs?.[0];
   if (!in0 || (String(in0.prevTxid).toLowerCase() === COINBASE && Number(in0.vout) === 0xffffffff)) return null;
-  let info: unknown;
-  try { info = await client.tx(String(in0.prevTxid)); } catch { return null; }
-  const body = ((info as { tx?: RpcTxJson })?.tx ?? info) as RpcTxJson | undefined;
-  if (!body || !Array.isArray(body.outputs) || !Array.isArray(body.inputs)) return null;
-  let src: ReturnType<typeof rpcTxToTx>;
-  try { src = rpcTxToTx(body); } catch { return null; }
-  return recordAuthor(provenTx, src, { height, pqHeight });
+  const src = await source(String(in0.prevTxid));
+  return src ? recordAuthor(provenTx, src, { height, pqHeight }) : null;
+}
+
+const SOURCE_CHUNK = 8;
+// The offer's fee as cairnx-core's provenOfferRefusal takes it (CONVENTION 42), from H only: feeFromSources over the
+// source tx of every input, each bound to its outpoint by its recomputed txid. Below H, and while H is null, the node
+// refused a Propose under the minimum, so no source is read and undefined is returned. null from H when a source does
+// not read or does not bind: the fee is not proven.
+async function provenFee(
+  source: (id: string) => Promise<SourceTx | null>,
+  provenTx: SourceTx,
+  height: number,
+  pqHeight: number | null,
+): Promise<string | null | undefined> {
+  if (pqHeight === null || height < pqHeight) return undefined;
+  const ids = [...new Set(provenTx.inputs.map((i) => String(i.prevTxid).toLowerCase()))];
+  const sources: SourceTx[] = [];
+  for (let i = 0; i < ids.length; i += SOURCE_CHUNK) {
+    for (const s of await Promise.all(ids.slice(i, i + SOURCE_CHUNK).map(source))) {
+      if (!s) return null;
+      sources.push(s);
+    }
+  }
+  // feeFromSources throws on an input no source binds to; a mined tx gives no other throw.
+  try { return feeFromSources(provenTx, sources); } catch { return null; }
 }
 
 /** The inputs that judge a fill rather than the offer. `me` and `tip` run cairnx-core's `fillEndorsement`. */
@@ -311,8 +350,9 @@ export async function preverifyOffer(opts: {
   tip?: number;
   /** The proposal id your attest will target: the offer id, or the fclaim txid while your reservation routes it. */
   fillTargetId?: string;
-  /** H, the fork height, from which a new-form input 0 names the offer's author by its coin alone: csd-codec
-   *  `PQ_HEIGHT` when omitted (null while unnamed). */
+  /** H, the fork height, from which a new-form input 0 names the offer's author by its coin alone and an offer is
+   *  admitted only on its fee, proven from the source tx of every input (one more read per input; a source that does
+   *  not read answers `transient`): csd-codec `PQ_HEIGHT` when omitted (null while unnamed). */
   pqHeight?: number | null;
 }): Promise<OfferFillCheck> {
   const id = String(opts.offerId).toLowerCase();
@@ -349,15 +389,23 @@ export async function preverifyOffer(opts: {
   if (String(payloadHash(rec)).toLowerCase() !== String(incl.appPayloadHash).toLowerCase())
     return { ok: false, trust: "unverified", reason: "the offer record doesn't match the on-chain (merkle-proven) commitment" };
 
-  const seller = await provenAuthor(opts.client, provenTx, blockHeight, pqHeight);
+  const source = sourceReader(opts.client);
+  const seller = await provenAuthor(source, provenTx, blockHeight, pqHeight);
   if (!seller) return { ok: false, trust: "verified", transient: true, blockHeight, reason: "couldn't prove the offer's on-chain author yet; the chain view may be catching up, try again" };
+  const fee = await provenFee(source, provenTx, blockHeight, pqHeight);
+  if (fee === null) return { ok: false, trust: "verified", transient: true, blockHeight, reason: "couldn't prove the offer's fee from the transactions it spends; the chain view may be catching up, try again" };
   // The cast is sound: rec passed the t==="offer" payload-hash-bound guard above; parseRecord's widened
   // partial type simply lacks the OfferRecord brand the pinned signatures demand.
   const offerRec = rec as Parameters<typeof provenOfferTerms>[0];
-  // The resolver's own creation rules over the proven Propose (the cairnx:v1 domain, a treasury payee, the expiry
-  // and the gated record rules); the give's backing is chain state and is not checked here.
+  // The resolver's own creation rules over the proven Propose (the cairnx:v1 domain, from H its proven fee against the
+  // convention's minimum, a treasury payee, the expiry and the gated record rules); the give's backing is chain state
+  // and is not checked here.
   const ee = (app as { expires_epoch?: unknown }).expires_epoch;
-  const refusal = provenOfferRefusal(offerRec, { domain: String(app.domain), height: blockHeight, expiresEpoch: typeof ee === "bigint" ? ee : Number(ee), seller });
+  const refusal = provenOfferRefusal(
+    offerRec,
+    { domain: String(app.domain), height: blockHeight, expiresEpoch: typeof ee === "bigint" ? ee : Number(ee), seller, ...(fee === undefined ? {} : { fee }) },
+    { pqHeight },
+  );
   if (refusal) return { ok: false, trust: "verified", blockHeight, reason: `CairnX rejects this offer (${refusal}) - a fill would move CSD for nothing` };
   const w = rec.want ?? {};
   const payto = (w.payto && ADDR.test(String(w.payto).toLowerCase())) ? String(w.payto).toLowerCase() : seller;
