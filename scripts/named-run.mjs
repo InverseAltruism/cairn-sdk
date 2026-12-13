@@ -6,9 +6,9 @@
 // Run: node scripts/named-run.mjs [--h <H>] [--k <K>]   (pnpm test:named)
 // The same tool as csd-indexer's scripts/named-run.mjs and scripts/named-codec.mjs (eba663e), kept as a copy because no
 // published package holds dev tooling; it goes when a csd-codec release names H and K (the named run is then the
-// normal run).
+// normal run). Browser bundles that a test builds with esbuild read csd-codec from disk and are not named here.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import Module, { createRequire, registerHooks } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -70,7 +70,7 @@ function main() {
   const root = dirname(dirname(fileURLToPath(import.meta.url)));
   const heights = `${a.h},${a.k}`;
   heightsOf(heights);
-  const env = { ...process.env, [NAMED_ENV]: heights, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import ${import.meta.url}`.trim() };
+  const env = { ...process.env, CAIRN_E2E_REQUIRED: "1", [NAMED_ENV]: heights, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import ${import.meta.url}`.trim() };
   const check = spawnSync(process.execPath, ["--input-type=module", "-e", `import { PQ_HEIGHT as h, KEY_RECORDS_FROM as k } from "@inversealtruism/csd-codec";
     import { createRequire } from "node:module";
     const c = createRequire(process.cwd() + "/")("@inversealtruism/csd-codec");
@@ -79,11 +79,14 @@ function main() {
     console.error(`named-run: the codec is not named in a run's process: ${check.stdout}${check.stderr}`);
     process.exit(1);
   }
-  // test/run.mjs runs every file and exits 1 if any failed, a timeout or a kill included.
+  // test/run.mjs runs every file and exits 1 if any failed, a timeout or a kill included, and with
+  // CAIRN_E2E_REQUIRED=1 if any skipped.
   const run = spawnSync(process.execPath, [join(root, "test/run.mjs")], { cwd: root, env, stdio: "inherit" });
   console.log(`named run (H ${a.h}, K ${a.k}): suite exit ${run.status}${run.signal ? ` (${run.signal})` : ""}${run.error ? ` (${run.error.message})` : ""}`);
   process.exit(!run.error && run.signal === null && run.status === 0 ? 0 : 1);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+// Real paths on both sides: started through a symlinked checkout, argv[1] is the link and import.meta.url the target.
+const invoked = (() => { try { return process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : ""; } catch { return ""; } })();
+if (invoked && import.meta.url === invoked) main();
 else if (process.env[NAMED_ENV] !== undefined) hook();

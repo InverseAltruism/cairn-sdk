@@ -287,7 +287,7 @@ console.log("\nthe offer's proven fee from H:");
   const rec = { v: 1, t: "offer", give: { ticker: "AAA", amount: "10" }, want: { value: "500000000", payto: SELLER } };
   const MIN = Number(CONVENTION_MIN_FEE_PROPOSE);
   const atMin = proposeTx(SELLER_KEY, rec, 31, DOMAIN, 9_000_000, [1000 + MIN - 7, 7]);
-  const under = proposeTx(SELLER_KEY, rec, 32, DOMAIN, 9_000_000, [1000 + MIN - 1]);
+  const under = proposeTx(SELLER_KEY, rec, 32, DOMAIN, 9_000_000, [1000 + MIN - 8, 7]);
   const unread = proposeTx(SELLER_KEY, rec, 33, DOMAIN, 9_000_000, [5_000_000_000, 7], "first");
   const counting = () => { const c = { reads: 0, async tx(id: string) { c.reads++; return mockClient.tx(id); } }; return c; };
   const check = (t: ReturnType<typeof proposeTx>, pqHeight: number | null, client: { tx(id: string): Promise<unknown> } = mockClient) =>
@@ -335,11 +335,11 @@ console.log("\nthe offer's proven fee from H:");
     const r = await preverifyOffer({ light: mockLight(under.json, under.phash, at), client: c, offerId: under.id, servedOffer: servedFor({ id: under.id, height: at }), pay: "500000000", pqHeight: at + 1 });
     return r.ok === true && c.reads === 1;
   });
-  const facade = (t: ReturnType<typeof proposeTx>) => {
+  const facade = (t: ReturnType<typeof proposeTx>, at = H) => {
     const cairn = new Cairn({ baseUrls: { cairn: "https://example.test" } });
-    (cairn as unknown as { seededSpvLight: unknown }).seededSpvLight = async () => ({ ...mockLight(t.json, t.phash), baseHeight: H, chain: [] });
+    (cairn as unknown as { seededSpvLight: unknown }).seededSpvLight = async () => ({ ...mockLight(t.json, t.phash, at), baseHeight: at, chain: [] });
     (cairn as unknown as { chain: unknown }).chain = { client: mockClient };
-    return (opts: { pqHeight?: number | null }) => cairn.verifyOfferForFill(t.id, servedFor({ id: t.id }), { pay: "500000000", ...opts });
+    return (opts: { pqHeight?: number | null }) => cairn.verifyOfferForFill(t.id, servedFor({ id: t.id, height: at }), { pay: "500000000", ...opts });
   };
   await ok("[fee, facade] Cairn.verifyOfferForFill passes the caller's H: an under-minimum offer at H is refused", async () => {
     const r = await facade(under)({ pqHeight: H });
@@ -349,6 +349,12 @@ console.log("\nthe offer's proven fee from H:");
   await ok("[fee, facade honest] at the minimum with the caller's H it passes; without a pqHeight the default H decides as before", async () => {
     const [atH, dflt, viaPre] = [await facade(atMin)({ pqHeight: H }), await facade(under)({}), await check(under, PQ_HEIGHT)];
     return atH.ok === true && Array.isArray(atH.outputPlan) && same(dflt, viaPre);
+  });
+  if (PQ_HEIGHT === null) console.log("  skipped: [fee, facade at PQ_HEIGHT] needs a named csd-codec PQ_HEIGHT (pnpm test:named runs it)");
+  else await ok(`[fee, facade at PQ_HEIGHT ${PQ_HEIGHT}] without a pqHeight an under-minimum offer is refused; with pqHeight null it passes`, async () => {
+    const at = facade(under, PQ_HEIGHT! + 10);
+    const [dflt, unnamed] = [await at({}), await at({ pqHeight: null })];
+    return dflt.ok === false && !dflt.transient && /minimum fee/.test(dflt.reason ?? "") && unnamed.ok === true;
   });
 }
 

@@ -10,9 +10,10 @@ the fork height H they mean, so the release whose csd-codec names H and K change
 - `verifyOfferForFill` takes `opts.pqHeight` and passes it to `preverifyOffer`, so a caller (a test network) can name
   an H that csd-codec `PQ_HEIGHT` does not; omitted, it is `PQ_HEIGHT` as before.
 - `pnpm test:named` (`scripts/named-run.mjs`) runs the unit suites with csd-codec's `PQ_HEIGHT` and `KEY_RECORDS_FROM`
-  set to 176,000 and 175,000 in every process, `node_modules` left as installed. It is not part of CI. Under it the
-  fill check is tested with a caller's H above `PQ_HEIGHT` and a record between the two: the offer passes on the
-  rules before H, with one read.
+  set to 176,000 and 175,000 in every process, `node_modules` left as installed; a skipped suite fails it. It is not
+  part of CI. Under it the fill check is tested with a caller's H above `PQ_HEIGHT` and a record between the two (the
+  offer passes on the rules before H, with one read), and `verifyOfferForFill` at a height from `PQ_HEIGHT` without a
+  `pqHeight` (an under-minimum offer is refused) and with `pqHeight: null` (it passes).
 
 ## 0.9.5
 
