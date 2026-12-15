@@ -93,5 +93,18 @@ ok("the late-fill tripwire fires on a core that exports it and a fillverify that
   assert.equal(lateFillCheckMissing(["fillEndorsement"], "const x = 1;"), false);
 });
 
+// The versions an app copies from the docs: an install line with an older cairnx-replica than the optional peer is refused
+// by npm (ERESOLVE), and the README ships in the package.
+export function staleDocVersions(text, p) {
+  const want = { ...p.devDependencies, ...p.peerDependencies, ...p.dependencies, [p.name]: p.version };
+  const found = [...text.matchAll(/(@inversealtruism\/[a-z-]+)(?:@|": ")(\d+\.\d+\.\d+)/g)].map(([, name, v]) => [name, v]);
+  for (const [, v] of text.matchAll(/(?:one exact version,|pins cairnx-replica) (\d+\.\d+\.\d+)/g)) found.push(["@inversealtruism/cairnx-replica", v]);
+  for (const [, v] of text.matchAll(/^cairn-sdk (\d+\.\d+\.\d+):$/gm)) found.push([p.name, v]);
+  return { found: found.length, stale: found.filter(([name, v]) => want[name] && want[name] !== v).map(([name, v]) => `${name} ${v}, not ${want[name]}`) };
+}
+for (const [doc, least] of [["README.md", 3], ["docs/SDK-GUIDE.md", 4], ["docs/POST-QUANTUM.md", 1]]) {
+  const r = staleDocVersions(readFileSync(new URL(`../${doc}`, import.meta.url), "utf8"), pkg);
+  ok(`${doc} names the versions package.json pins`, () => { assert.deepEqual(r.stale, []); assert.ok(r.found >= least, `${r.found} versions found, at least ${least} expected`); });
+}
 console.log(`\ndep-pins: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

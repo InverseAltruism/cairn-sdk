@@ -9,6 +9,9 @@ names no H, H is 168,000: `Chain.send` given no height reads the tip to know whi
 fill check proves fees from H. The new versions also carry what cairnx-core and cairnx-replica changed since the
 versions pinned before (each package's CHANGELOG).
 
+Docs: the README, the guide and `docs/POST-QUANTUM.md` name the heights and the versions this release pins, and a test keeps
+those versions equal to `package.json`.
+
 ## 0.9.6
 
 No dependency moves; every signed byte and every fill-check answer without the new option is 0.9.5's. The tests state
