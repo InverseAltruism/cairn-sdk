@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.7
+
+Pins `@inversealtruism/csd-codec` 0.1.24, which names H 168,000 and K 165,000, with cairnx-core 0.2.20,
+cairnx-api 1.0.10, cairnx-replica 0.2.12 (dev and peer), csd-client 0.1.28, csd-crypto
+0.1.27, csd-light 0.1.35, csd-siwc 0.1.28 and csd-tx 0.1.32. No code change. Where a caller
+names no H, H is 168,000: `Chain.send` given no height reads the tip to know which side of H it signs for, and the
+fill check proves fees from H. The new versions also carry what cairnx-core and cairnx-replica changed since the
+versions pinned before (each package's CHANGELOG).
+
 ## 0.9.6
 
 No dependency moves; every signed byte and every fill-check answer without the new option is 0.9.5's. The tests state
