@@ -1,19 +1,19 @@
 # The post-quantum rules: what changes for an app
 
-The node will switch to new signing rules at a fork height. This page is for anyone who builds on CSD: a dApp, a
+The node switches to new signing rules at a fork height, block 168,000. This page is for anyone who builds on CSD: a dApp, a
 bot, a payment service or an exchange that moves coins with a program of its own. It says what changes, from when,
 and what this SDK does about it today.
 
-Nothing here is in force yet. The fork height is not named.
+The node's release v1.3.1 of 15 December 2026 names the heights: key records count from block 165,000, expected on
+Thursday 17 December, and the new rules apply from block 168,000, expected on Monday 21 December. Run that release, or a
+later one, before block 168,000.
 
 ## The two heights
 
-- H is the fork height. From H the new rules apply.
-- K is the height from which key records count. A key record binds an address to a new key (below).
-- Both are unset today. The release of the node that names H also names K. K is a day or so after that release is
-  announced, and it never moves, even if H moves. The interval between the naming and H is one week.
-- Once named, both are constants in `@inversealtruism/csd-codec` (`PQ_HEIGHT` and `KEY_RECORDS_FROM`, `null` until
-  then). Take them from there; the csd-codec this SDK pins (0.1.22) has both, still `null`. Do not decide that a block is under the new rules from its header's version: software
+- H, block 168,000, is the fork height. From H the new rules apply.
+- K, block 165,000, is the height from which key records count. A key record binds an address to a new key (below).
+- Both are constants in `@inversealtruism/csd-codec` (`PQ_HEIGHT` and `KEY_RECORDS_FROM`), from 0.1.24, which this SDK
+  pins. Take them from there. Do not decide that a block is under the new rules from its header's version: software
   ready for H writes version 2 before H as well. The height decides.
 
 ## What changes from H
@@ -121,7 +121,7 @@ So any CairnX or Uplink record you build pays the larger of the node's price and
 
 ## What this SDK does today, and next
 
-cairn-sdk 0.9.6:
+cairn-sdk 0.9.7:
 
 - The fill check (`preverifyOffer`, `verifyOfferForFill`) names an offer's author with csd-crypto `recordAuthor` and
   H from csd-codec `PQ_HEIGHT` (both take `pqHeight` to name another, such as a test network's). Below H, and while H is unset, the
