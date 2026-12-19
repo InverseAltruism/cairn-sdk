@@ -144,8 +144,8 @@ export interface SiwcParams {
  *   2. `verifySiwcWithKeyRecord({ message, pub33, sig64, pub32, sig }, { domain, nonce, chainId, key: { address:
  *      account, commitment }, chain: { nextHeight, pqHeight }, verifySlh })`, with csd-slh `verifySignInDigest` as
  *      `verifySlh`. From H only the key that counts signs in (reason `old-key-after-fork`);
- *   3. when the key record cannot be read: take an old-form sign-in with `verifySiwc` as before, and refuse a new-form
- *      one with "try again", never accepting it unverified.
+ *   3. if the key record cannot be read, ask for another try, whichever form came: a server that takes the old form
+ *      unread takes the old key of an upgraded address whenever its read fails, and a caller can make a read fail.
  * Never store or log the public key.
  */
 export type SiwcResult = {

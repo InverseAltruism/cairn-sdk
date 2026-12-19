@@ -13,7 +13,7 @@
 //
 // The public key is checked here and dropped: never store or log it.
 import { PQ_HEIGHT } from "@inversealtruism/csd-codec";
-import { CSD_CHAIN_MAINNET, parseSiwcMessage, verifySiwc, verifySiwcWithKeyRecord } from "@inversealtruism/csd-siwc";
+import { CSD_CHAIN_MAINNET, parseSiwcMessage, verifySiwcWithKeyRecord } from "@inversealtruism/csd-siwc";
 
 const ADDR = /^0x[0-9a-f]{40}$/;
 const COMMITMENT = /^0x[0-9a-f]{64}$/i;
@@ -46,10 +46,9 @@ export async function readKeyState(indexerUrl, account, opts = {}) {
 
 /**
  * Verify a sign-in as the wallet sent it. With the key record read: verifySiwcWithKeyRecord, so from H only the key
- * that counts signs in. Without it: a new-form sign-in is refused with `retry: true`, never taken unverified, and an
- * old-form one is checked as before H (verifySiwc). So while the read fails, and while the indexer's tip is behind
- * the chain, the old key of an account with a key record still signs in. A server that would rather refuse answers
- * "try again" for both forms when readKeyState gives null, and locks out accounts that are not upgraded meanwhile.
+ * that counts signs in. If the key record cannot be read, ask for another try (`retry: true`), whichever form came: a
+ * server that takes the old form unread takes the old key of an upgraded address whenever its read fails, and a
+ * caller can make a read fail. An indexer whose tip lags the chain is taken at its word; the answer carries no time.
  * @param {{ message: string, pub33?: string, sig64?: string, pub32?: string, sig?: string }} signed
  * @param {{ domain: string, nonce: string, indexerUrl: string,
  *   verifySlh: (digest32: Uint8Array, sig: Uint8Array, pub32: Uint8Array) => boolean,
@@ -62,12 +61,7 @@ export async function verifySignIn(signed, opts) {
   const { message, pub33, sig64, pub32, sig } = signed;
   const expected = { domain: opts.domain, nonce: opts.nonce, chainId: opts.chainId ?? CSD_CHAIN_MAINNET, now: opts.now };
   const state = await readKeyState(opts.indexerUrl, fields.account, { fetch: opts.fetch });
-  if (!state) {
-    if (pub32 !== undefined || sig !== undefined) return { ok: false, reason: "key-state-unavailable", retry: true };
-    if (typeof sig64 !== "string" || typeof pub33 !== "string") return { ok: false, reason: "missing-signature" };
-    const r = verifySiwc({ message, sig64, pub33 }, expected);
-    return r.ok ? { ok: true, account: r.account.toLowerCase(), keyForm: "old" } : r;
-  }
+  if (!state) return { ok: false, reason: "key-state-unavailable", retry: true };
   const r = verifySiwcWithKeyRecord({ message, pub33, sig64, pub32, sig }, {
     ...expected,
     key: { address: fields.account, commitment: state.commitment },

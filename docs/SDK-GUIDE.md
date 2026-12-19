@@ -418,8 +418,9 @@ its new key is refused with `SITE_NOT_UPGRADED`. Ask with `newKey` only once you
    account, commitment }, chain: { nextHeight, pqHeight }, verifySlh })`, with `verifySignInDigest` from
    `@inversealtruism/csd-slh` as `verifySlh`. From H only the key that counts signs in: the old key of an address
    with a record is refused (`old-key-after-fork`).
-3. When the key record cannot be read, take an old-form sign-in with `verifySiwc` as before and answer a new-form
-   one with "try again"; never accept it unverified. Never store or log the public key.
+3. If the key record cannot be read, ask for another try, whichever form came: a server that takes the old form
+   unread takes the old key of an upgraded address whenever its read fails, and a caller can make a read fail. Never
+   store or log the public key.
 
 `examples/relying-party.mjs` does this; it is csd-siwc's example (csd-sdk
 `packages/siwc/examples/relying-party.mjs`), copied byte for byte, and `examples/integrate-wallet/server.mjs` and

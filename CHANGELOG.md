@@ -28,7 +28,9 @@ did. A minor, not a patch, because a TypeScript caller can stop compiling (below
 - The sign-in examples take both forms: `examples/integrate-wallet/server.mjs` and `examples/siwc-login.mjs` verify
   through `examples/relying-party.mjs` (csd-siwc's example, copied byte for byte from csd-sdk), which reads the
   account's key record from an indexer (`INDEXER_URL`, by default the hosted one) and calls
-  `verifySiwcWithKeyRecord` with csd-slh `verifySignInDigest`; the pages ask with `newKey: true`. Before, they took
+  `verifySiwcWithKeyRecord` with csd-slh `verifySignInDigest`; the pages ask with `newKey: true`. When the key
+  record cannot be read, the examples refuse both forms with a retry (503): a caller can make a read fail, and a
+  server that took the old form unread would then take the old key of an upgraded address. Before, they took
   the old key of an upgraded account from H, which the chain refuses. `@inversealtruism/csd-slh` 0.1.3 is a new
   devDependency, for the examples and their test.
 - The legacy `signIn()` stays exported and deprecated: the wallet still exposes it to its own site, and this SDK's

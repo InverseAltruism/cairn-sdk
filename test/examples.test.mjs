@@ -250,13 +250,13 @@ await ok("node-signer: a 2xx body that is not the node's explicit success (null,
 });
 
 // examples/relying-party.mjs is csd-siwc's example (csd-sdk packages/siwc/examples/relying-party.mjs) copied byte for
-// byte from csd-sdk commit 3d9530a; both servers below verify through it. A local edit fails here: change it in
+// byte from csd-sdk commit de85fd8; both servers below verify through it. A local edit fails here: change it in
 // csd-sdk, where its own test runs it, and copy it again with the new commit and digest. The copy is temporary
 // (2026-12-19): at its next release csd-siwc ships the example as a subpath export, cairn-sdk then imports it by
 // name, and this copy and this row go.
-await ok("examples/relying-party.mjs is csd-siwc's example, byte for byte (csd-sdk 3d9530a)", () => {
+await ok("examples/relying-party.mjs is csd-siwc's example, byte for byte (csd-sdk de85fd8)", () => {
   assert.equal(createHash("sha256").update(readFileSync(join(root, "examples/relying-party.mjs"))).digest("hex"),
-    "ad3f22371d37582b4c9295ecd2fdba743622d851c3050972c74ee838c824df1d");
+    "89377796942ccf9e207b038fe0e061db31733c0070a8d437659e0d604b34d0b6");
 });
 
 // The keys of the sign-in tests: an old curve key without a record, an old address bound to an SLH-DSA key by a
@@ -369,21 +369,27 @@ try {
       assert.deepEqual([r.status, await r.json()], [200, { ok: true, account: bound }]);
     } finally { indexer.tip = H - 1; }
   });
-  await ok("the key record does not read: the new form is refused with retry (503), the old form still signs in", async () => {
+  // A caller can make the read fail, so neither form is taken unread: each gets 503 with retry.
+  const refusedUnread = [503, { ok: false, error: "key-state-unavailable", retry: true }];
+  await ok("the key record does not read: the new form is refused with retry (503)", async () => {
     indexer.down = true;
     try {
       const n = await verifyWith((x) => signNew(base.domain, bound, x, boundKey));
-      assert.deepEqual([n.status, await n.json()], [503, { ok: false, error: "key-state-unavailable", retry: true }]);
-      const o = await verifyWith((x) => sign(x));
-      assert.deepEqual([o.status, await o.json()], [200, { ok: true, account }]);
+      assert.deepEqual([n.status, await n.json()], refusedUnread);
     } finally { indexer.down = false; }
   });
-  // The agreed fail-soft policy, pinned as a choice (the server's header comment says so).
-  await ok("the key record does not read: the old key of an account with a record still signs in (200)", async () => {
+  await ok("the key record does not read: the old key of an account with a record is refused with retry (503)", async () => {
     indexer.down = true;
     try {
       const r = await verifyWith((x) => signOld(base.domain, bound, x, boundPriv));
-      assert.deepEqual([r.status, await r.json()], [200, { ok: true, account: bound }]);
+      assert.deepEqual([r.status, await r.json()], refusedUnread);
+    } finally { indexer.down = false; }
+  });
+  await ok("the key record does not read: the old key of an account without a record is refused with retry (503)", async () => {
+    indexer.down = true;
+    try {
+      const r = await verifyWith((x) => sign(x));
+      assert.deepEqual([r.status, await r.json()], refusedUnread);
     } finally { indexer.down = false; }
   });
   await ok("one signed message sent twice at once against a late indexer: exactly one 200", async () => {
@@ -428,9 +434,16 @@ console.log("siwc-login.mjs, its server half:");
   await ok("the old key of an account with a record, from H: refused, old-key-after-fork", async () => {
     assert.deepEqual(await verify((n) => signOld("acme.example", bound, n, boundPriv)), { status: 401, body: { ok: false, error: "old-key-after-fork" } });
   });
-  await ok("the key record does not read: the new form is refused with 503", async () => {
+  await ok("the key record does not read: each form is refused with 503, the old key with or without a record too", async () => {
     indexer.down = true;
-    try { assert.equal((await verify((n) => signNew("acme.example", bound, n, boundKey))).status, 503); } finally { indexer.down = false; }
+    try {
+      const statuses = [
+        (await verify((n) => signNew("acme.example", bound, n, boundKey))).status,
+        (await verify((n) => signOld("acme.example", bound, n, boundPriv))).status,
+        (await verify((n) => signOld("acme.example", plain, n, plainPriv))).status,
+      ];
+      assert.deepEqual(statuses, [503, 503, 503]);
+    } finally { indexer.down = false; }
   });
   await ok("one signed message sent twice at once against a late indexer: exactly one 200", async () => {
     const { body: { nonce } } = await call("/auth/siwc/nonce");
