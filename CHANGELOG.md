@@ -1,8 +1,19 @@
 # Changelog
 
-## 0.9.8
+## 0.10.0
 
-Sign-in with the new key, typed. No dependency moves; every call without `newKey` sends and returns what 0.9.7 did.
+Sign-in with the new key, typed. No runtime dependency moves; every call without `newKey` sends and returns what 0.9.7
+did. A minor, not a patch, because a TypeScript caller can stop compiling (below).
+
+### Breaking for TypeScript callers
+
+- `SiwcResult` is a union of two forms, so `pub33` and `sig64` read as `string | undefined`. Code that passes them on
+  as `string`, such as `verifySiwc({ message: s.message, sig64: s.sig64, pub33: s.pub33 }, ...)` as 0.9.7's comment
+  showed, no longer compiles. Narrow on the form: `if (s.pub32 !== undefined)` gives `s.pub32` and `s.sig` as
+  `string`, and the other branch `s.pub33` and `s.sig64`; or pass all four to csd-siwc `verifySiwcWithKeyRecord`,
+  which takes either form.
+- `SiwcResult` is a type alias now, not an interface: `interface X extends SiwcResult` no longer compiles; use
+  `type X = SiwcResult & { ... }`.
 
 ### Changed
 

@@ -250,11 +250,13 @@ await ok("node-signer: a 2xx body that is not the node's explicit success (null,
 });
 
 // examples/relying-party.mjs is csd-siwc's example (csd-sdk packages/siwc/examples/relying-party.mjs) copied byte for
-// byte from csd-sdk commit 50bf8fb; both servers below verify through it. A local edit fails here: change it in
-// csd-sdk, where its own test runs it, and copy it again with the new commit and digest.
-await ok("examples/relying-party.mjs is csd-siwc's example, byte for byte (csd-sdk 50bf8fb)", () => {
+// byte from csd-sdk commit 3d9530a; both servers below verify through it. A local edit fails here: change it in
+// csd-sdk, where its own test runs it, and copy it again with the new commit and digest. The copy is temporary
+// (2026-12-19): at its next release csd-siwc ships the example as a subpath export, cairn-sdk then imports it by
+// name, and this copy and this row go.
+await ok("examples/relying-party.mjs is csd-siwc's example, byte for byte (csd-sdk 3d9530a)", () => {
   assert.equal(createHash("sha256").update(readFileSync(join(root, "examples/relying-party.mjs"))).digest("hex"),
-    "eb66781d140136dc4852a1872a5461d5f95f1b8b5378656d31550d9b7a24e403");
+    "ad3f22371d37582b4c9295ecd2fdba743622d851c3050972c74ee838c824df1d");
 });
 
 // The keys of the sign-in tests: an old curve key without a record, an old address bound to an SLH-DSA key by a
@@ -265,8 +267,10 @@ const H = PQ_HEIGHT;
 const boundPriv = randomBytes(32).toString("hex"), bound = addrFromPriv(boundPriv);
 const boundKey = slhKeygen(new Uint8Array(48).fill(7)), otherKey = slhKeygen(new Uint8Array(48).fill(9));
 const freshAddr = newAddress(hx(otherKey.publicKey));
-const indexer = { tip: H - 1, down: false, records: new Map([[bound, keyCommitment(hx(boundKey.publicKey))]]) };
-const indexerServer = createServer((req, res) => {
+// delayMs: a late indexer, so that two requests are inside the read at once.
+const indexer = { tip: H - 1, down: false, delayMs: 0, records: new Map([[bound, keyCommitment(hx(boundKey.publicKey))]]) };
+const indexerServer = createServer(async (req, res) => {
+  if (indexer.delayMs) await new Promise((r) => setTimeout(r, indexer.delayMs));
   const m = /^\/key\/(0x[0-9a-f]{40})$/.exec(req.url ?? "");
   if (indexer.down || !m) { res.writeHead(indexer.down ? 503 : 404, { "content-type": "application/json" }); res.end("{\"error\":\"index not ready\"}"); return; }
   const commitment = indexer.records.get(m[1]) ?? null;
@@ -374,6 +378,23 @@ try {
       assert.deepEqual([o.status, await o.json()], [200, { ok: true, account }]);
     } finally { indexer.down = false; }
   });
+  // The agreed fail-soft policy, pinned as a choice (the server's header comment says so).
+  await ok("the key record does not read: the old key of an account with a record still signs in (200)", async () => {
+    indexer.down = true;
+    try {
+      const r = await verifyWith((x) => signOld(base.domain, bound, x, boundPriv));
+      assert.deepEqual([r.status, await r.json()], [200, { ok: true, account: bound }]);
+    } finally { indexer.down = false; }
+  });
+  await ok("one signed message sent twice at once against a late indexer: exactly one 200", async () => {
+    const x = await nonceFor();
+    const signedOnce = signNew(base.domain, bound, x.nonce, boundKey);
+    indexer.delayMs = 300;
+    try {
+      const both = await Promise.all([post("/auth/siwc/verify", signedOnce, x.cookie), post("/auth/siwc/verify", signedOnce, x.cookie)]);
+      assert.deepEqual(both.map((r) => r.status).sort(), [200, 401]);
+    } finally { indexer.delayMs = 0; }
+  });
   await ok("the page is served; files outside the served list are not", async () => {
     assert.match(await (await fetch(`${base.url}/`)).text(), /Integrate the Cairn Wallet/);
     assert.equal((await fetch(`${base.url}/server.mjs`)).status, 404);
@@ -410,6 +431,15 @@ console.log("siwc-login.mjs, its server half:");
   await ok("the key record does not read: the new form is refused with 503", async () => {
     indexer.down = true;
     try { assert.equal((await verify((n) => signNew("acme.example", bound, n, boundKey))).status, 503); } finally { indexer.down = false; }
+  });
+  await ok("one signed message sent twice at once against a late indexer: exactly one 200", async () => {
+    const { body: { nonce } } = await call("/auth/siwc/nonce");
+    const signedOnce = signNew("acme.example", bound, nonce, boundKey);
+    indexer.delayMs = 300;
+    try {
+      const both = await Promise.all([call("/auth/siwc/verify", signedOnce), call("/auth/siwc/verify", signedOnce)]);
+      assert.deepEqual(both.map((r) => r.status).sort(), [200, 401]);
+    } finally { indexer.delayMs = 0; }
   });
 }
 indexerServer.close();

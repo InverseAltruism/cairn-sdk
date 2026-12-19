@@ -123,7 +123,7 @@ So any CairnX or Uplink record you build pays the larger of the node's price and
 
 ## What this SDK does today, and next
 
-cairn-sdk 0.9.8:
+cairn-sdk 0.10.0:
 
 - The fill check (`preverifyOffer`, `verifyOfferForFill`) names an offer's author with csd-crypto `recordAuthor` and
   H from csd-codec `PQ_HEIGHT` (both take `pqHeight` to name another, such as a test network's). Below H, and while H is unset, the

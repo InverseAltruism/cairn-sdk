@@ -2,7 +2,10 @@
 //   node examples/integrate-wallet/server.mjs        (after `pnpm build:example`; PORT, SIWC_DOMAIN and INDEXER_URL optional)
 // The nonce is single-use and bound to the browser that asked for it; the signature proves control of the account
 // once, and the server then issues its own session cookie. The signature is never a credential. Both sign-in forms
-// are checked against the account's key record (../relying-party.mjs), so from H only the key that counts signs in.
+// are checked against the account's key record (../relying-party.mjs), so from H only the key that counts signs in
+// while the record reads. When it does not read (or the indexer lags), a new-form sign-in is answered "try again" and
+// an old-form one is checked as before H, so the old key of an upgraded account still signs in; a server that would
+// rather refuse answers "try again" for both forms then.
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";

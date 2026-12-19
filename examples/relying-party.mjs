@@ -1,8 +1,9 @@
 // A relying party's check of "Sign in with CSD" in both forms: the old curve key (`pub33`, `sig64`) and the new
 // SLH-DSA key (`pub32`, `sig`, sent by a wallet when the page asked with `newKey: true`). The account's key record and
 // the chain's tip come from a csd-indexer's GET /key/<address>; H is csd-codec PQ_HEIGHT. Install
-// @inversealtruism/csd-siwc and @inversealtruism/csd-slh, then, in the server's sign-in route, after it has looked
-// the nonce up in its own store:
+// @inversealtruism/csd-siwc, @inversealtruism/csd-slh and @inversealtruism/csd-codec (the version csd-siwc depends on,
+// which names H). In the server's sign-in route, take the nonce out of its own store BEFORE the call: the call awaits
+// the indexer, and a nonce deleted after it lets two requests with one signed message both pass.
 //
 //   import { verifySignInDigest } from "@inversealtruism/csd-slh";
 //   import { verifySignIn } from "./relying-party.mjs";
@@ -15,7 +16,7 @@ import { PQ_HEIGHT } from "@inversealtruism/csd-codec";
 import { CSD_CHAIN_MAINNET, parseSiwcMessage, verifySiwc, verifySiwcWithKeyRecord } from "@inversealtruism/csd-siwc";
 
 const ADDR = /^0x[0-9a-f]{40}$/;
-const COMMITMENT = /^0x[0-9a-f]{64}$/;
+const COMMITMENT = /^0x[0-9a-f]{64}$/i;
 
 /**
  * The account's key record that counts and the next block's height, from a csd-indexer; null when the answer does
@@ -45,8 +46,10 @@ export async function readKeyState(indexerUrl, account, opts = {}) {
 
 /**
  * Verify a sign-in as the wallet sent it. With the key record read: verifySiwcWithKeyRecord, so from H only the key
- * that counts signs in. Without it: an old-form sign-in is checked as before H (verifySiwc), and a new-form one is
- * refused with `retry: true`, never taken unverified.
+ * that counts signs in. Without it: a new-form sign-in is refused with `retry: true`, never taken unverified, and an
+ * old-form one is checked as before H (verifySiwc). So while the read fails, and while the indexer's tip is behind
+ * the chain, the old key of an account with a key record still signs in. A server that would rather refuse answers
+ * "try again" for both forms when readKeyState gives null, and locks out accounts that are not upgraded meanwhile.
  * @param {{ message: string, pub33?: string, sig64?: string, pub32?: string, sig?: string }} signed
  * @param {{ domain: string, nonce: string, indexerUrl: string,
  *   verifySlh: (digest32: Uint8Array, sig: Uint8Array, pub32: Uint8Array) => boolean,

@@ -6,8 +6,9 @@
 // proof-of-control, NEVER a bearer token. A signature made for another site (or reused) is rejected.
 //
 // Two halves below: CLIENT (browser, Cairn Wallet installed) and SERVER (your Node backend).
-// Install: client → @inversealtruism/cairn-sdk ; server → @inversealtruism/csd-siwc and @inversealtruism/csd-slh,
-// with ./relying-party.mjs (the copy of csd-siwc's example) beside it.
+// Install: client → @inversealtruism/cairn-sdk ; server → @inversealtruism/csd-siwc, @inversealtruism/csd-slh and
+// @inversealtruism/csd-codec (the version csd-siwc depends on), with ./relying-party.mjs (the copy of csd-siwc's
+// example) beside this file.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CLIENT (browser)
@@ -69,15 +70,17 @@ export function mountSiwc(app, indexerUrl = INDEXER_URL) {
     if (!parsed) return res.status(400).json({ ok: false, error: "malformed message" });
     const exp = nonces.get(parsed.nonce);
     if (!exp) return res.status(401).json({ ok: false, error: "unknown nonce" });
-    if (exp < Date.now()) { nonces.delete(parsed.nonce); return res.status(401).json({ ok: false, error: "nonce expired" }); }
+    nonces.delete(parsed.nonce);           // single-use: consumed before the await below, so a second request with it finds none
+    if (exp < Date.now()) return res.status(401).json({ ok: false, error: "nonce expired" });
 
     // Full verification: domain==OUR origin, chain, nonce, time window, signature, and the key against the account's
-    // key record: from H only the key that counts signs in. A new-form sign-in whose record did not read: try again.
+    // key record: from H only the key that counts signs in, while the record reads. When it does not read (or the
+    // indexer lags), a new-form sign-in is answered "try again" and an old-form one is checked as before H, so the old
+    // key of an upgraded account still signs in; to refuse it, answer "try again" for both forms then.
     const v = await verifySignIn({ message, sig64, pub33, pub32, sig },
       { domain: MY_DOMAIN, nonce: parsed.nonce, indexerUrl, verifySlh: verifySignInDigest });
     if (!v.ok) return res.status(v.retry ? 503 : 401).json({ ok: false, error: v.reason });
 
-    nonces.delete(parsed.nonce);           // single-use: consume atomically on success
     // Issue YOUR OWN session here (rotate id; HttpOnly+Secure+SameSite cookie; idle+absolute timeout).
     // The SIWC signature is the proof-of-control EVENT; do not store/reuse it as a credential.
     res.json({ ok: true, account: v.account });  // v.keyForm: "old" or "new"; old-key sessions end at H

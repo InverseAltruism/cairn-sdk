@@ -39,8 +39,9 @@ node examples/integrate-wallet/server.mjs      # http://127.0.0.1:4173/ (PORT to
 ```
 
 In your own project, install `@inversealtruism/cairn-sdk` and `@inversealtruism/cairnx-core` for the page and
-`@inversealtruism/csd-siwc` and `@inversealtruism/csd-slh` for the server, copy `examples/relying-party.mjs` beside
-`server.mjs`, and bundle `app.ts` with your bundler.
+`@inversealtruism/csd-siwc`, `@inversealtruism/csd-slh` and `@inversealtruism/csd-codec` (the version csd-siwc
+depends on) for the server, copy `examples/relying-party.mjs` to the folder above `server.mjs` (it imports
+`../relying-party.mjs`), and bundle `app.ts` with your bundler.
 
 Compatibility: each release's CHANGELOG entry names the Cairn Wallet version whose error codes and params it
 follows, and says whether the sample ran against that wallet for the release.
@@ -601,7 +602,7 @@ has to handle.
 
 - The SDK is **0.x**: minor versions may change the API until 1.0 (semver: 0.y.z makes no
   compatibility promise). Read the changelog before upgrading.
-- **In apps: pin exactly** (`"@inversealtruism/cairn-sdk": "0.9.8"`) and commit your lockfile.
+- **In apps: pin exactly** (`"@inversealtruism/cairn-sdk": "0.10.0"`) and commit your lockfile.
   **In libraries that depend on the SDK: use a range** (`^0.9.5`; on 0.x a caret stays inside one minor) to avoid duplicate installs.
 - The low-level **`@inversealtruism/csd-*` packages are versioned independently**, so their numbers differ.
   If you depend on more than one, pin each exactly and make sure your lockfile resolves a single
