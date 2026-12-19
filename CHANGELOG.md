@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.8
+
+Sign-in with the new key, typed. No dependency moves; every call without `newKey` sends and returns what 0.9.7 did.
+
+### Changed
+
+- `SiwcParams.newKey` (boolean): the page asks the wallet for the new form. `SiwcResult` is one of two forms: the old
+  `pub33` + `sig64`, or the new `pub32` + `sig` (SLH-DSA over the same message). A TypeScript caller that read
+  `pub33` or `sig64` as `string` now reads `string | undefined`. `WalletCapabilities.siwcNewKey` says the wallet can
+  answer in the new form. The guide's sign-in section gives the server pattern over csd-siwc
+  `verifySiwcWithKeyRecord`.
+- Wallet codes `SITE_NOT_UPGRADED` and `KEY_NOT_FOUND` are named, final; `HEIGHT_UNCONFIRMED` is named and retryable
+  (before, it passed through as final). A `reason` the wallet sends beside its code (`NO_PHRASE`, `KEY_STATE`) is kept
+  on `CairnError.reason`, for an outer refusal and for a nested one.
+- The legacy `signIn()` stays exported and deprecated: the wallet still exposes it to its own site, and this SDK's
+  provider type mirrors the wallet.
+
+Wallet contract: as in 0.9.7, plus `newKey`, `siwcNewKey` and `SITE_NOT_UPGRADED` as agreed with the wallet for its
+sign-in with the new key, and `KEY_NOT_FOUND` and `HEIGHT_UNCONFIRMED` from its master's code table.
+
 ## 0.9.7
 
 Pins `@inversealtruism/csd-codec` 0.1.24, which names H 168,000 and K 165,000, with cairnx-core 0.2.20,
