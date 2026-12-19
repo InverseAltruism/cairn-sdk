@@ -140,6 +140,7 @@
     "@inversealtruism/cairnx-replica": "0.2.12",
     "@inversealtruism/csd-anchors": "0.1.2",
     "@inversealtruism/csd-siwc": "0.1.28",
+    "@inversealtruism/csd-slh": "0.1.3",
     "@types/node": "22.19.20",
     "esbuild": "0.28.2",
     "playwright-core": "1.60.0",

@@ -14,6 +14,12 @@ Sign-in with the new key, typed. No dependency moves; every call without `newKey
 - Wallet codes `SITE_NOT_UPGRADED` and `KEY_NOT_FOUND` are named, final; `HEIGHT_UNCONFIRMED` is named and retryable
   (before, it passed through as final). A `reason` the wallet sends beside its code (`NO_PHRASE`, `KEY_STATE`) is kept
   on `CairnError.reason`, for an outer refusal and for a nested one.
+- The sign-in examples take both forms: `examples/integrate-wallet/server.mjs` and `examples/siwc-login.mjs` verify
+  through `examples/relying-party.mjs` (csd-siwc's example, copied byte for byte from csd-sdk), which reads the
+  account's key record from an indexer (`INDEXER_URL`, by default the hosted one) and calls
+  `verifySiwcWithKeyRecord` with csd-slh `verifySignInDigest`; the pages ask with `newKey: true`. Before, they took
+  the old key of an upgraded account from H, which the chain refuses. `@inversealtruism/csd-slh` 0.1.3 is a new
+  devDependency, for the examples and their test.
 - The legacy `signIn()` stays exported and deprecated: the wallet still exposes it to its own site, and this SDK's
   provider type mirrors the wallet.
 
