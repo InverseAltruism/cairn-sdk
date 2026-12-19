@@ -250,13 +250,13 @@ await ok("node-signer: a 2xx body that is not the node's explicit success (null,
 });
 
 // examples/relying-party.mjs is csd-siwc's example (csd-sdk packages/siwc/examples/relying-party.mjs) copied byte for
-// byte from csd-sdk commit de85fd8; both servers below verify through it. A local edit fails here: change it in
+// byte from csd-sdk commit 90c0f4d; both servers below verify through it. A local edit fails here: change it in
 // csd-sdk, where its own test runs it, and copy it again with the new commit and digest. The copy is temporary
 // (2026-12-19): at its next release csd-siwc ships the example as a subpath export, cairn-sdk then imports it by
 // name, and this copy and this row go.
-await ok("examples/relying-party.mjs is csd-siwc's example, byte for byte (csd-sdk de85fd8)", () => {
+await ok("examples/relying-party.mjs is csd-siwc's example, byte for byte (csd-sdk 90c0f4d)", () => {
   assert.equal(createHash("sha256").update(readFileSync(join(root, "examples/relying-party.mjs"))).digest("hex"),
-    "89377796942ccf9e207b038fe0e061db31733c0070a8d437659e0d604b34d0b6");
+    "82b8ef7264cf17f18bb4d32e5c5b2f62e66f71ee00f6c06c43fa29535c2796b6");
 });
 
 // The keys of the sign-in tests: an old curve key without a record, an old address bound to an SLH-DSA key by a

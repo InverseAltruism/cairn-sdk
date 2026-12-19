@@ -74,9 +74,10 @@ export function mountSiwc(app, indexerUrl = INDEXER_URL) {
     if (exp < Date.now()) return res.status(401).json({ ok: false, error: "nonce expired" });
 
     // Full verification: domain==OUR origin, chain, nonce, time window, signature, and the key against the account's
-    // key record: from H only the key that counts signs in. If the key record cannot be read, ask for another try,
-    // whichever form came: a server that takes the old form unread takes the old key of an upgraded address whenever
-    // its read fails, and a caller can make a read fail.
+    // key record: from H only the key that counts signs in. An indexer whose tip lags the chain is taken at its word;
+    // the answer carries no time. If the key record cannot be read, ask for another try, whichever form came: a server
+    // that takes the old form unread takes the old key of an upgraded address whenever its read fails, and a caller
+    // can make a read fail.
     const v = await verifySignIn({ message, sig64, pub33, pub32, sig },
       { domain: MY_DOMAIN, nonce: parsed.nonce, indexerUrl, verifySlh: verifySignInDigest });
     if (!v.ok) return res.status(v.retry ? 503 : 401).json({ ok: false, error: v.reason });

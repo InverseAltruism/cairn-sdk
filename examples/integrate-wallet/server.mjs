@@ -3,8 +3,9 @@
 // The nonce is single-use and bound to the browser that asked for it; the signature proves control of the account
 // once, and the server then issues its own session cookie. The signature is never a credential. Both sign-in forms
 // are checked against the account's key record (../relying-party.mjs), so from H only the key that counts signs in.
-// If the key record cannot be read, ask for another try, whichever form came: a server that takes the old form unread
-// takes the old key of an upgraded address whenever its read fails, and a caller can make a read fail.
+// An indexer whose tip lags the chain is taken at its word; the answer carries no time. If the key record cannot be
+// read, ask for another try, whichever form came: a server that takes the old form unread takes the old key of an
+// upgraded address whenever its read fails, and a caller can make a read fail.
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -73,7 +74,7 @@ const server = createServer(async (req, res) => {
       if (issued.browser !== cookie(req, "pre")) return json(res, 401, { ok: false, error: "nonce issued to another browser" });
       const v = await verifySignIn({ message, sig64: str(sig64), pub33: str(pub33), pub32: str(pub32), sig: str(sig) },
         { domain: siwcDomain, nonce: parsed.nonce, indexerUrl: INDEXER_URL, verifySlh: verifySignInDigest });
-      // A new-form sign-in whose key record did not read: the nonce is spent, so the page asks for a fresh one.
+      // A sign-in of either form whose key record did not read: the nonce is spent, so the page asks for a fresh one.
       if (!v.ok) return json(res, v.retry ? 503 : 401, { ok: false, error: v.reason, ...(v.retry ? { retry: true } : {}) });
       const sid = randomBytes(24).toString("hex");
       sessions.set(sid, { account: v.account, exp: Date.now() + SESSION_TTL_MS });

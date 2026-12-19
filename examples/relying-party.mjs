@@ -39,7 +39,7 @@ export async function readKeyState(indexerUrl, account, opts = {}) {
     if (commitment !== null && !(typeof commitment === "string" && COMMITMENT.test(commitment))) return null;
     return { commitment, nextHeight: body.tip_height + 1 };
   } catch {
-    // A network failure, a timeout or a body that is not JSON: the caller decides by the form (verifySignIn).
+    // A network failure, a timeout or a body that is not JSON: verifySignIn asks for another try, whichever form came.
     return null;
   }
 }
