@@ -127,29 +127,45 @@ export interface SiwcParams {
   resources?: string[];
   /** Optional cross-check only: if set it MUST equal the requesting origin's host, else refused. */
   domain?: string;
+  /** Set when your server verifies with `verifySiwcWithKeyRecord`: the wallet may then answer in the new form
+   *  (`pub32`, `sig`). Without it the wallet answers in the old form, and refuses an account that holds only its new
+   *  key with `SITE_NOT_UPGRADED`. A wallet that predates it ignores it and answers in the old form. */
+  newKey?: boolean;
 }
 
 /**
- * SIWC result: the signed artifact. VERIFY SERVER-SIDE with `verifySiwc` from
- * `@inversealtruism/csd-siwc` (check domain==your-origin, nonce==your-issued-single-use-nonce,
- * chainId, time window, signature, hash160(pub33)==account), THEN issue your OWN session. The
- * signature is proof-of-control, NEVER a bearer token.
+ * SIWC result: the signed artifact, in one of the two forms. The old form is `pub33` + `sig64` (the account's curve
+ * key); the new form, which a wallet sends only to a page that asked with `newKey: true`, is `pub32` + `sig` (the
+ * account's SLH-DSA key over the same message). VERIFY SERVER-SIDE with `verifySiwcWithKeyRecord` from
+ * `@inversealtruism/csd-siwc`, which takes either form, then issue your OWN session; the signature is
+ * proof-of-control, NEVER a bearer token. The server pattern:
+ *   1. read the account's key record that counts from your indexer (`commitment`, null when it has none), the next
+ *      block's height and H, the fork height;
+ *   2. `verifySiwcWithKeyRecord({ message, pub33, sig64, pub32, sig }, { domain, nonce, chainId, key: { address:
+ *      account, commitment }, chain: { nextHeight, pqHeight }, verifySlh })`, with csd-slh `verifySignInDigest` as
+ *      `verifySlh`. From H only the key that counts signs in (reason `old-key-after-fork`);
+ *   3. if the key record cannot be read, ask for another try, whichever form came: a server that takes the old form
+ *      unread takes the old key of an upgraded address whenever its read fails, and a caller can make a read fail.
+ * Never store or log the public key.
  */
-export interface SiwcResult {
+export type SiwcResult = {
   account: string;
-  pub33: string;
-  sig64: string;
   /** The exact canonical SIWC message that was signed (verify the signature over this). */
   message: string;
   /** CAIP-2 chain id the sign-in is bound to. */
   chainId: string;
-}
+} & (
+  | { pub33: string; sig64: string; pub32?: never; sig?: never }
+  | { pub32: string; sig: string; pub33?: never; sig64?: never }
+);
 
 /** Wallet feature/capability descriptor (feature-detection; older wallets may not expose it). */
 export interface WalletCapabilities {
   version: string;
   /** SIWC byte-contract version, e.g. "1", when audience-bound sign-in is supported. */
   siwc?: string;
+  /** True when the wallet answers `signInWithCsd({ newKey: true })` in the new form; absent on older wallets. */
+  siwcNewKey?: boolean;
   methods?: string[];
   [k: string]: unknown;
 }
@@ -189,7 +205,7 @@ export interface CairnProvider {
 }
 
 /** Every provider call resolves to this discriminated reply (never rejects). */
-export type ProviderReply<T> = { ok: true; result: T } | { ok: false; error: string; code?: string };
+export type ProviderReply<T> = { ok: true; result: T } | { ok: false; error: string; code?: string; reason?: string };
 
 declare global {
   interface Window {
@@ -282,7 +298,7 @@ export function isInstalled(): boolean {
 /** Unwrap a provider reply, throwing a typed error on `{ ok:false }`. */
 function unwrap<T>(reply: ProviderReply<T>): T {
   if (reply && reply.ok) return reply.result;
-  throw mapProviderError(reply?.error ?? "Unknown wallet error", reply?.code);
+  throw mapProviderError(reply?.error ?? "Unknown wallet error", reply?.code, reply?.reason);
 }
 
 /**
@@ -387,8 +403,9 @@ export class WalletConnection {
    * Audience-bound "Sign in with CSD" (SIWC): the secure, replay-resistant third-party login.
    * The wallet binds the REAL requesting origin + your single-use server `nonce` into the signed
    * message and returns the artifact; it never mints a session. VERIFY the result SERVER-SIDE with
-   * `verifySiwc` from `@inversealtruism/csd-siwc` (domain/nonce/chain/time/signature/account), then
-   * issue your OWN session. The signature is proof-of-control, NOT a bearer token. Always prompts.
+   * `verifySiwcWithKeyRecord` from `@inversealtruism/csd-siwc` (see {@link SiwcResult}), then issue your OWN
+   * session. The signature is proof-of-control, NOT a bearer token. Always prompts. Pass `newKey: true` once your
+   * server takes the new form; `getCapabilities().siwcNewKey` says whether the wallet can send it.
    */
   signInWithCsd(params: SiwcParams): Promise<SiwcResult> {
     if (!params || typeof params.nonce !== "string" || !SIWC_NONCE_RE.test(params.nonce)) {

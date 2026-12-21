@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.10.0
+
+Sign-in with the new key, typed. No runtime dependency moves; every call without `newKey` sends and returns what 0.9.7
+did. A minor, not a patch, because a TypeScript caller can stop compiling (below).
+
+### Breaking for TypeScript callers
+
+- `SiwcResult` is a union of two forms, so `pub33` and `sig64` read as `string | undefined`. Code that passes them on
+  as `string`, such as `verifySiwc({ message: s.message, sig64: s.sig64, pub33: s.pub33 }, ...)` as 0.9.7's comment
+  showed, no longer compiles. Narrow on the form: `if (s.pub32 !== undefined)` gives `s.pub32` and `s.sig` as
+  `string`, and the other branch `s.pub33` and `s.sig64`; or pass all four to csd-siwc `verifySiwcWithKeyRecord`,
+  which takes either form.
+- `SiwcResult` is a type alias now, not an interface: `interface X extends SiwcResult` no longer compiles; use
+  `type X = SiwcResult & { ... }`.
+
+### Changed
+
+- `SiwcParams.newKey` (boolean): the page asks the wallet for the new form. `SiwcResult` is one of two forms: the old
+  `pub33` + `sig64`, or the new `pub32` + `sig` (SLH-DSA over the same message). A TypeScript caller that read
+  `pub33` or `sig64` as `string` now reads `string | undefined`. `WalletCapabilities.siwcNewKey` says the wallet can
+  answer in the new form. The guide's sign-in section gives the server pattern over csd-siwc
+  `verifySiwcWithKeyRecord`.
+- Wallet codes `SITE_NOT_UPGRADED` and `KEY_NOT_FOUND` are named, final; `HEIGHT_UNCONFIRMED` is named and retryable
+  (before, it passed through as final). A `reason` the wallet sends beside its code (`NO_PHRASE`, `KEY_STATE`) is kept
+  on `CairnError.reason`, for an outer refusal and for a nested one.
+- The sign-in examples take both forms: `examples/integrate-wallet/server.mjs` and `examples/siwc-login.mjs` verify
+  through `examples/relying-party.mjs` (csd-siwc's example, copied byte for byte from csd-sdk), which reads the
+  account's key record from an indexer (`INDEXER_URL`, by default the hosted one) and calls
+  `verifySiwcWithKeyRecord` with csd-slh `verifySignInDigest`; the pages ask with `newKey: true`. When the key
+  record cannot be read, the examples refuse both forms with a retry (503): a caller can make a read fail, and a
+  server that took the old form unread would then take the old key of an upgraded address. Before, they took
+  the old key of an upgraded account from H, which the chain refuses. `@inversealtruism/csd-slh` 0.1.3 is a new
+  devDependency, for the examples and their test.
+- The legacy `signIn()` stays exported and deprecated: the wallet still exposes it to its own site, and this SDK's
+  provider type mirrors the wallet.
+
+Wallet contract: as in 0.9.7, plus `newKey`, `siwcNewKey` and `SITE_NOT_UPGRADED` as agreed with the wallet for its
+sign-in with the new key, and `KEY_NOT_FOUND` and `HEIGHT_UNCONFIRMED` from its master's code table.
+
 ## 0.9.7
 
 Pins `@inversealtruism/csd-codec` 0.1.24, which names H 168,000 and K 165,000, with cairnx-core 0.2.20,

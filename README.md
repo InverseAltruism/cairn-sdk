@@ -97,9 +97,19 @@ Every example imports the package by its published name, as your app does. In th
 - **`examples/integrate-wallet/`:** the wallet integration end to end: detect, connect, balances, sign-in verified by its own server, a CSD send, a token send, and the no-wallet, locked, rejected and account-changed cases. `pnpm build:example`, then `node examples/integrate-wallet/server.mjs` and open `http://127.0.0.1:4173/` with the Cairn Wallet installed. Walkthrough: [`docs/SDK-GUIDE.md`, "Integrate the wallet"](docs/SDK-GUIDE.md#integrate-the-wallet).
 - **`examples/hello-csd/`:** a no-framework browser dApp (connect, read recent proposals, live feed). Build the bundle with `pnpm build:example`, then serve the folder from `localhost` or `127.0.0.1` with the Cairn Wallet installed.
 - **`examples/wallet-connect.mjs`:** browser snippets for discovery, connect, permissions, capability detection, events, the controller and the React adapter.
-- **`examples/siwc-login.mjs`:** "Sign in with CSD", the browser half and an Express-style server half in one file (`integrate-wallet/server.mjs` is the runnable server).
+- **`examples/siwc-login.mjs`:** "Sign in with CSD", the browser half and an Express-style server half in one file (`integrate-wallet/server.mjs` is the runnable server). Both servers check either sign-in form against the account's key record through `examples/relying-party.mjs`, csd-siwc's example copied byte for byte.
 - **`examples/read-only.mjs`:** runs against live mainnet with no wallet (`pnpm test:live`): chain and indexer reads, verified merkle inclusion, verified content fetch.
 - **`examples/node-signer.mjs`:** a server-side `CairnProvider` that signs with a key you hold (bots, treasury), never for end users.
+
+## Sign in with CSD
+
+`wallet.signInWithCsd({ nonce })` returns a message signed for your site and your server's single-use nonce; your
+server verifies it and starts its own session. An account with a key record signs in with its new key when the page
+asks with `newKey: true` (`getCapabilities().siwcNewKey` says the wallet can); the answer then carries `pub32` and
+`sig` in place of `pub33` and `sig64`. Verify both forms server-side with `verifySiwcWithKeyRecord` from
+`@inversealtruism/csd-siwc`, given the account's key record from your indexer: the steps, and the codes a page words
+(`SITE_NOT_UPGRADED`, `KEY_NOT_FOUND`, `HEIGHT_UNCONFIRMED`, `VERIFY_UNAVAILABLE`), are in
+[`docs/SDK-GUIDE.md`](docs/SDK-GUIDE.md), "Sign-in with the new key". The legacy `signIn()` is first-party only.
 
 ## Trust model & honest limits
 

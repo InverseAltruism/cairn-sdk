@@ -82,7 +82,8 @@ async function connectWallet(): Promise<void> {
 }
 
 // Sign in: your server issues a single-use nonce, the wallet signs a message bound to this page's origin, and your
-// server verifies it with csd-siwc and starts its own session (server.mjs).
+// server verifies it with csd-siwc and starts its own session (server.mjs). The server takes both forms, so the page
+// asks with newKey: an upgraded account answers with its new key, and a wallet that predates newKey ignores it.
 async function postJson(path: string, body?: unknown): Promise<Record<string, unknown>> {
   const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
   return (await r.json()) as Record<string, unknown>;
@@ -90,8 +91,9 @@ async function postJson(path: string, body?: unknown): Promise<Record<string, un
 async function signIn(): Promise<void> {
   if (!wallet) return;
   const { nonce } = (await postJson("/auth/siwc/nonce")) as { nonce: string };
-  const signed = await wallet.signInWithCsd({ nonce, statement: "Sign in to the Cairn SDK integration sample" });
-  const v = await postJson("/auth/siwc/verify", { message: signed.message, sig64: signed.sig64, pub33: signed.pub33 });
+  const signed = await wallet.signInWithCsd({ nonce, statement: "Sign in to the Cairn SDK integration sample", newKey: true });
+  const { message, sig64, pub33, pub32, sig } = signed;
+  const v = await postJson("/auth/siwc/verify", { message, sig64, pub33, pub32, sig });
   say(v.ok ? `Signed in as ${String(v.account)} (your server's session cookie is set).` : `Your server refused the sign-in: ${String(v.error)}`);
 }
 

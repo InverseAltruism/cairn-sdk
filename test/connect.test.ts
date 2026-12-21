@@ -213,6 +213,39 @@ console.log("=== connector: SIWC + fillOffer + capability detection ===");
   await okThrows("SIWC 'rejected by user' → UserRejectedError", () => rej.signInWithCsd({ nonce: "abc123def456" }), UserRejectedError);
 }
 
+console.log("=== connector: SIWC with the new key ===");
+{
+  const msg = "casino.example wants you to sign in with your Compute Substrate account:\n0xabc";
+  const asked: unknown[] = [];
+  const newForm = new WalletConnection(mockProvider({ signInWithCsd: (p) => { asked.push(p); return Promise.resolve({ ok: true, result: { account: "0xabc", pub32: `0x${"ab".repeat(32)}`, sig: "0x5151", message: msg, chainId: CSD_CHAIN_MAINNET } }); } }));
+  const s = await newForm.signInWithCsd({ nonce: "abc123def456", newKey: true });
+  ok("the page's newKey reaches the wallet unchanged", JSON.stringify(asked) === JSON.stringify([{ nonce: "abc123def456", newKey: true }]));
+  ok("a new-form answer unwraps with pub32 and sig, and no old-form fields", s.pub32 === `0x${"ab".repeat(32)}` && s.sig === "0x5151" && s.pub33 === undefined && s.sig64 === undefined);
+
+  const oldAsked: unknown[] = [];
+  const oldForm = new WalletConnection(mockProvider({ signInWithCsd: (p) => { oldAsked.push(p); return Promise.resolve({ ok: true, result: { account: "0xabc", pub33: "0xpub", sig64: "0xsig", message: msg, chainId: CSD_CHAIN_MAINNET } }); } }));
+  const so = await oldForm.signInWithCsd({ nonce: "abc123def456" });
+  ok("HAPPY PATH: a page without newKey sends no newKey and gets the old form", JSON.stringify(oldAsked) === JSON.stringify([{ nonce: "abc123def456" }]) && so.pub33 === "0xpub" && so.sig64 === "0xsig" && so.pub32 === undefined);
+
+  const caps = await new WalletConnection(mockProvider({ getCapabilities: () => Promise.resolve({ version: "0.4.1", siwc: "1", siwcNewKey: true }) })).getCapabilities();
+  ok("getCapabilities carries siwcNewKey beside siwc", caps?.siwcNewKey === true && caps.siwc === "1");
+
+  const refusedWith = async (reply: { ok: false; error: string; code?: string; reason?: string }) => {
+    const w = new WalletConnection(mockProvider({ signInWithCsd: () => Promise.resolve(reply) }));
+    return w.signInWithCsd({ nonce: "abc123def456" }).then(() => null, (e: unknown) => e);
+  };
+  const notUpgraded = await refusedWith({ ok: false, code: "SITE_NOT_UPGRADED", error: "This site does not support upgraded accounts yet. Your coins are not affected." });
+  ok("SITE_NOT_UPGRADED: final, code and the wallet's words kept", notUpgraded instanceof CairnError && notUpgraded.code === "SITE_NOT_UPGRADED" && notUpgraded.retryable === false && notUpgraded.shortMessage.startsWith("This site does not support upgraded accounts yet."));
+  const noPhrase = await refusedWith({ ok: false, code: "KEY_NOT_FOUND", reason: "NO_PHRASE", error: "no key" });
+  ok("KEY_NOT_FOUND with reason NO_PHRASE: final, the reason kept", noPhrase instanceof CairnError && noPhrase.code === "KEY_NOT_FOUND" && noPhrase.reason === "NO_PHRASE" && noPhrase.retryable === false);
+  const noKey = await refusedWith({ ok: false, code: "KEY_NOT_FOUND", error: "no key" });
+  ok("KEY_NOT_FOUND without a reason: final, no reason", noKey instanceof CairnError && noKey.code === "KEY_NOT_FOUND" && noKey.reason === undefined);
+  const keyState = await refusedWith({ ok: false, code: "VERIFY_UNAVAILABLE", reason: "KEY_STATE", error: "could not read the key record" });
+  ok("VERIFY_UNAVAILABLE with reason KEY_STATE: retryable, the reason kept", keyState instanceof CairnError && keyState.code === "VERIFY_UNAVAILABLE" && keyState.reason === "KEY_STATE" && keyState.retryable === true);
+  const height = await refusedWith({ ok: false, code: "HEIGHT_UNCONFIRMED", error: "the height is not confirmed" });
+  ok("HEIGHT_UNCONFIRMED: retryable, code kept", height instanceof CairnError && height.code === "HEIGHT_UNCONFIRMED" && height.retryable === true);
+}
+
 console.log("=== connector: permissions (EIP-2255-style) + events ===");
 {
   const w = new WalletConnection(mockProvider());

@@ -1,12 +1,18 @@
 // The relying-party half of the integration sample: serves the page and verifies "Sign in with CSD".
-//   node examples/integrate-wallet/server.mjs        (after `pnpm build:example`; PORT and SIWC_DOMAIN optional)
+//   node examples/integrate-wallet/server.mjs        (after `pnpm build:example`; PORT, SIWC_DOMAIN and INDEXER_URL optional)
 // The nonce is single-use and bound to the browser that asked for it; the signature proves control of the account
-// once, and the server then issues its own session cookie. The signature is never a credential.
+// once, and the server then issues its own session cookie. The signature is never a credential. Both sign-in forms
+// are checked against the account's key record (../relying-party.mjs), so from H only the key that counts signs in.
+// An indexer whose tip lags the chain is taken at its word; the answer carries no time. If the key record cannot be
+// read, ask for another try, whichever form came: a server that takes the old form unread takes the old key of an
+// upgraded address whenever its read fails, and a caller can make a read fail.
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { CSD_CHAIN_MAINNET, generateNonce, parseSiwcMessage, verifySiwc } from "@inversealtruism/csd-siwc";
+import { generateNonce, parseSiwcMessage } from "@inversealtruism/csd-siwc";
+import { verifySignInDigest } from "@inversealtruism/csd-slh";
+import { verifySignIn } from "../relying-party.mjs";
 
 const HOST = "127.0.0.1"; // the wallet injects on http only for localhost and 127.0.0.1; anything else needs https
 const PORT = Number(process.env.PORT ?? 4173);
@@ -15,6 +21,8 @@ const FILES = { "/": { file: "index.html", type: "text/html; charset=utf-8" }, "
 const NONCE_TTL_MS = 5 * 60_000;
 const SESSION_TTL_MS = 30 * 60_000;
 let siwcDomain = process.env.SIWC_DOMAIN ?? ""; // host[:port] the page is served from; set after listen otherwise
+// A csd-indexer's API (GET /key/<address>); the default is the hosted one behind cairn-substrate.com.
+const INDEXER_URL = process.env.INDEXER_URL ?? "https://cairn-substrate.com/explorer/api";
 
 // Both Maps live in this process and are never swept: a real deployment needs a shared store with expiry (Redis).
 /** @type {Map<string, { exp: number, browser: string }>} nonce -> expiry and the pre-login cookie it was issued to */
@@ -51,19 +59,23 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { nonce }, { "set-cookie": `pre=${browser}; ${COOKIE_FLAGS}` });
     }
     if (req.method === "POST" && path === "/auth/siwc/verify") {
-      const { message, sig64, pub33 } = await readJson(req);
-      if (typeof message !== "string" || typeof sig64 !== "string" || typeof pub33 !== "string") return json(res, 400, { ok: false, error: "missing fields" });
+      const { message, sig64, pub33, pub32, sig } = await readJson(req);
+      const str = (/** @type {unknown} */ v) => (typeof v === "string" ? v : undefined);
+      const oldForm = typeof sig64 === "string" && typeof pub33 === "string", newForm = typeof pub32 === "string" && typeof sig === "string";
+      if (typeof message !== "string" || !(oldForm || newForm)) return json(res, 400, { ok: false, error: "missing fields" });
       const parsed = parseSiwcMessage(message);
       if (!parsed) return json(res, 400, { ok: false, error: "malformed message" });
-      // Look the nonce up in this server's own store first: verifySiwc only compares the message with what it is
+      // Look the nonce up in this server's own store first: the verifier only compares the message with what it is
       // given, so passing it the nonce read from the message alone would accept a replay.
       const issued = nonces.get(parsed.nonce);
       if (!issued) return json(res, 401, { ok: false, error: "unknown or used nonce" });
       nonces.delete(parsed.nonce);
       if (issued.exp < Date.now()) return json(res, 401, { ok: false, error: "nonce expired" });
       if (issued.browser !== cookie(req, "pre")) return json(res, 401, { ok: false, error: "nonce issued to another browser" });
-      const v = verifySiwc({ message, sig64, pub33 }, { domain: siwcDomain, nonce: parsed.nonce, chainId: CSD_CHAIN_MAINNET });
-      if (!v.ok) return json(res, 401, { ok: false, error: v.reason });
+      const v = await verifySignIn({ message, sig64: str(sig64), pub33: str(pub33), pub32: str(pub32), sig: str(sig) },
+        { domain: siwcDomain, nonce: parsed.nonce, indexerUrl: INDEXER_URL, verifySlh: verifySignInDigest });
+      // A sign-in of either form whose key record did not read: the nonce is spent, so the page asks for a fresh one.
+      if (!v.ok) return json(res, v.retry ? 503 : 401, { ok: false, error: v.reason, ...(v.retry ? { retry: true } : {}) });
       const sid = randomBytes(24).toString("hex");
       sessions.set(sid, { account: v.account, exp: Date.now() + SESSION_TTL_MS });
       return json(res, 200, { ok: true, account: v.account }, { "set-cookie": `sid=${sid}; ${COOKIE_FLAGS}; Max-Age=${SESSION_TTL_MS / 1000}` });

@@ -54,9 +54,11 @@ contract couplings and the integration notes. `AGENTS.md` keeps the rules; this 
 Outside `src/`:
 
 - `docs/SDK-GUIDE.md`: the third-party guide, including the verifies-vs-trusts section and "Integrate the wallet".
-- `examples/` (integrate-wallet, read-only, wallet-connect, siwc-login, node-signer, hello-csd): each imports the
-  package by its name, which resolves to dist/ through the exports map; `test/examples.test.mjs` typechecks them,
-  loads the modules, bundles the browser sample and runs the sample server's sign-in.
+- `examples/` (integrate-wallet, read-only, wallet-connect, siwc-login, relying-party, node-signer, hello-csd): each
+  imports the package by its name, which resolves to dist/ through the exports map; `test/examples.test.mjs`
+  typechecks them, loads the modules, bundles the browser sample and runs both servers' sign-in, both forms, with
+  real keys against a stub indexer. `relying-party.mjs` is csd-sdk's `packages/siwc/examples/relying-party.mjs`
+  copied byte for byte; the test pins its sha256 and the csd-sdk commit it came from, so it changes there first.
 - `scripts/`: the esbuild example build (`build-example.mjs`), the release gates (`release-gate.mjs`,
   `verify-tarball.mjs`, `check-consumer-types.mjs`), `check-dashes-paths.mjs`, and 6 maintainer-run live E2E harnesses
   (`live-wallet-ui.mjs`, `names-e2e.mjs`, `names-buy-e2e.mjs`, `ux-live-readonly.mjs`, `ux-openlane-buy.mjs`,

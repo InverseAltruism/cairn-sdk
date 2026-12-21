@@ -73,6 +73,14 @@ export type KnownCode =
   // wallet 0.3.7+, final: a page's propose or sealClaim in the domain csd.key (key records), refused before it is
   // queued; nothing was signed
   | "KEY_RECORD_REFUSED"
+  // wallet, from H being named, final: no key this wallet holds matches the new key the spending address's record
+  // names (`reason` "NO_PHRASE": the wallet holds no recovery phrase to make it from); nothing was signed
+  | "KEY_NOT_FOUND"
+  // wallet, from H being named, retryable: no server gave the tip and the wallet's verified height is below H - 1, so
+  // it cannot tell which form to sign in; nothing was signed
+  | "HEIGHT_UNCONFIRMED"
+  // wallet, final: signInWithCsd without `newKey` for an account that holds only its new key; nothing was signed
+  | "SITE_NOT_UPGRADED"
   // the wallet was updated or reloaded under the page (the wallet's code-less `WALLET_RELOADED:` reply); refresh
   | "WALLET_RELOADED"
   // SDK-side: a write method that outlasted the connection timeout (the wallet may still send it)
@@ -100,7 +108,7 @@ export type CairnErrorCode = KnownCode | (string & {});
 
 // Kept in sync with package.json `version` (the build has no JSON import; bump both together). SDK-VERSION-DRIFT:
 // errors.test.ts now asserts SDK_VERSION === package.json.version (the old test compared the constant to itself).
-export const SDK_VERSION = "0.9.7";
+export const SDK_VERSION = "0.10.0";
 const DOCS_BASE = "https://cairn-substrate.com/docs/sdk";
 
 export interface CairnErrorOptions {
@@ -113,6 +121,9 @@ export interface CairnErrorOptions {
    * Defaults to `false` (fail-closed: never invite a retry unless the error is provably transient).
    */
   retryable?: boolean;
+  /** The wallet's `reason` beside its code, kept as sent (`NO_PHRASE` with KEY_NOT_FOUND, `KEY_STATE` with
+   *  VERIFY_UNAVAILABLE). */
+  reason?: string;
 }
 
 export class CairnError extends Error {
@@ -130,6 +141,8 @@ export class CairnError extends Error {
    * A `SubmitInFlightError` is `false` too: reconcile its `txid`, never blind-retry.
    */
   readonly retryable: boolean;
+  /** The wallet's `reason` beside its code, when it sent one. */
+  readonly reason?: string;
 
   constructor(shortMessage: string, opts: CairnErrorOptions = {}) {
     const docs = opts.docsPath;
@@ -144,6 +157,7 @@ export class CairnError extends Error {
     this.shortMessage = shortMessage;
     this.docsPath = docs;
     this.retryable = opts.retryable ?? false;
+    if (opts.reason !== undefined) this.reason = opts.reason;
   }
 
   /**
@@ -258,16 +272,17 @@ const WALLET_RELOADED_PREFIX = "WALLET_RELOADED:";
 // canonical). WALLET_UNAVAILABLE is transient for a call that sends nothing (connect, getAddress) and in flight on a
 // write (mapWriteProviderError). Every other wallet code is final, kept as sent by the pass-through in
 // mapProviderError, so a final code needs no table entry.
-const NESTED_TRANSIENT = new Set<KnownCode>(["VERIFY_UNAVAILABLE", "OFFER_UNKNOWN", "WALLET_UNAVAILABLE", "REVIEW_REQUIRED", "SEAL_NOT_MINED"]);
+const NESTED_TRANSIENT = new Set<KnownCode>(["VERIFY_UNAVAILABLE", "OFFER_UNKNOWN", "WALLET_UNAVAILABLE", "REVIEW_REQUIRED", "SEAL_NOT_MINED", "HEIGHT_UNCONFIRMED"]);
 
-export function mapProviderError(error: string, code?: string): CairnError {
+export function mapProviderError(error: string, code?: string, reason?: string): CairnError {
+  const why = typeof reason === "string" && reason ? { reason } : {};
   // Maybe-sent wherever it appears: wallet 0.3.2 nests these two only, but an outer one must not read as final.
   if (code === "SUBMIT_MAYBE_INFLIGHT" || code === "SUBMIT_DUPLICATE") return new SubmitInFlightError(error || code, code);
   if (code === "USER_REJECTED" || code === "APPROVAL_CLOSED") return new UserRejectedError(error);
   if (code === "WALLET_LOCKED") return new WalletLockedError(error);
   if (code === "UNSUPPORTED_METHOD" || code === "UNKNOWN_KIND") return new UnsupportedMethodError(error);
-  if (code && NESTED_TRANSIENT.has(code as KnownCode)) return new CairnError(error || code, { code, retryable: true });
-  if (typeof code === "string" && code && !SDK_ONLY_CODES.has(code as KnownCode)) return new CairnError(error || code, { code, retryable: false });
+  if (code && NESTED_TRANSIENT.has(code as KnownCode)) return new CairnError(error || code, { code, retryable: true, ...why });
+  if (typeof code === "string" && code && !SDK_ONLY_CODES.has(code as KnownCode)) return new CairnError(error || code, { code, retryable: false, ...why });
   if (String(error || "").startsWith(WALLET_RELOADED_PREFIX)) return new CairnError(error, { code: "WALLET_RELOADED", retryable: false });
   const e = String(error || "").toLowerCase();
   if (e.includes("rejected by user")) return new UserRejectedError(error);
@@ -288,7 +303,7 @@ export function mapProviderError(error: string, code?: string): CairnError {
  *   - DEFINITIVE fund-safety refusal (everything else, incl. an unknown / absent code): `retryable === false`.
  * Fail-closed: an explicit `ok:false` with no recognized code still throws a non-retryable refusal.
  */
-export function mapSubmitResultError(result: { ok?: boolean; code?: string; error?: string; txid?: string }): CairnError {
+export function mapSubmitResultError(result: { ok?: boolean; code?: string; error?: string; txid?: string; reason?: string }): CairnError {
   const code = result?.code;
   const msg = (typeof result?.error === "string" && result.error) || code || "The wallet refused the transaction.";
   if (code === "SUBMIT_MAYBE_INFLIGHT" || code === "SUBMIT_DUPLICATE" || code === "WALLET_UNAVAILABLE") {
@@ -296,7 +311,7 @@ export function mapSubmitResultError(result: { ok?: boolean; code?: string; erro
   }
   // Delegate the classification to mapProviderError (transient -> retryable, everything else -> terminal /
   // fail-closed). A codeless nested refusal falls through to a non-retryable CairnError, never a resolve.
-  return mapProviderError(msg, code);
+  return mapProviderError(msg, code, result?.reason);
 }
 
 /**

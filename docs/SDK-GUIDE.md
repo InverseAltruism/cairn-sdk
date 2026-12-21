@@ -35,11 +35,13 @@ published names. In this repo:
 
 ```bash
 pnpm install --frozen-lockfile && pnpm build && pnpm build:example
-node examples/integrate-wallet/server.mjs      # http://127.0.0.1:4173/ (PORT to change it)
+node examples/integrate-wallet/server.mjs      # http://127.0.0.1:4173/ (PORT to change it; INDEXER_URL for the key records)
 ```
 
 In your own project, install `@inversealtruism/cairn-sdk` and `@inversealtruism/cairnx-core` for the page and
-`@inversealtruism/csd-siwc` for the server, and bundle `app.ts` with your bundler.
+`@inversealtruism/csd-siwc`, `@inversealtruism/csd-slh` and `@inversealtruism/csd-codec` (the version csd-siwc
+depends on) for the server, copy `examples/relying-party.mjs` to the folder above `server.mjs` (it imports
+`../relying-party.mjs`), and bundle `app.ts` with your bundler.
 
 Compatibility: each release's CHANGELOG entry names the Cairn Wallet version whose error codes and params it
 follows, and says whether the sample ran against that wallet for the release.
@@ -62,10 +64,12 @@ follows, and says whether the sample ran against that wallet for the release.
    locked } } }` in base units as strings; `cairn.names.token(ticker)` gives the `decimals`. `cairn.names.namesOf(addr)`
    reads that route (server-trusted, for display).
 5. Sign in with server-side verification. Your server issues a nonce (`generateNonce()`; at least 8 ASCII letters
-   and digits, see "Sign-in" below), the page calls `wallet.signInWithCsd({ nonce, statement })`, and the server
-   looks the nonce up in its own store (bound to the browser that asked for it), deletes it, runs `verifySiwc`
-   with its own domain and that nonce, then starts its own session. `verifySiwc` only compares the message with
-   what you pass it: given the nonce read from the message without your store lookup, it accepts a replay.
+   and digits, see "Sign-in" below), the page calls `wallet.signInWithCsd({ nonce, statement, newKey: true })`, and
+   the server looks the nonce up in its own store (bound to the browser that asked for it), deletes it, checks the
+   sign-in with its own domain and that nonce against the account's key record (`verifySignIn` of
+   `examples/relying-party.mjs`, over `verifySiwcWithKeyRecord`; see "Sign-in with the new key"), then starts its
+   own session. The verifier only compares the message with what you pass it: given the nonce read from the message
+   without your store lookup, it accepts a replay.
 6. A CSD send: `wallet.send({ to, amount })`, amount in base units. The wallet selects the inputs, returns change
    to itself and shows every output and the fee.
 7. A token send: build the record with cairnx-core `transfer({ ticker, to, amount, ts })` (amount in the token's
@@ -401,6 +405,31 @@ spoof it), so a signature for site A can't be replayed at site B. The nonce must
 digits and nothing else (`generateNonce()` from csd-siwc makes one); `signInWithCsd` refuses another shape, such
 as a UUID, with `BAD_REQUEST` before the wallet opens: the fault is in your server's nonce, not in the wallet.
 
+**Sign-in with the new key:** an account that has made a key record signs in with its new key (SLH-DSA) once your
+page asks with `signInWithCsd({ nonce, newKey: true })`; the answer then carries `pub32` and `sig` in place of
+`pub33` and `sig64`, the message unchanged. `getCapabilities().siwcNewKey` is `true` on a wallet that can send it;
+a wallet that predates it ignores `newKey` and answers in the old form. Without `newKey` an account that holds only
+its new key is refused with `SITE_NOT_UPGRADED`. Ask with `newKey` only once your server verifies with
+`verifySiwcWithKeyRecord` from csd-siwc 0.1.28 or later, which takes either form:
+
+1. Read the account's key record that counts from your indexer (`commitment`, `null` when it has none), the next
+   block's height and H, the fork height.
+2. `verifySiwcWithKeyRecord({ message, pub33, sig64, pub32, sig }, { domain, nonce, chainId, key: { address:
+   account, commitment }, chain: { nextHeight, pqHeight }, verifySlh })`, with `verifySignInDigest` from
+   `@inversealtruism/csd-slh` as `verifySlh`. From H only the key that counts signs in: the old key of an address
+   with a record is refused (`old-key-after-fork`).
+3. If the key record cannot be read, ask for another try, whichever form came: a server that takes the old form
+   unread takes the old key of an upgraded address whenever its read fails, and a caller can make a read fail. Never
+   store or log the public key.
+
+`examples/relying-party.mjs` does this; it is csd-siwc's example (csd-sdk
+`packages/siwc/examples/relying-party.mjs`), copied byte for byte, and `examples/integrate-wallet/server.mjs` and
+`examples/siwc-login.mjs` verify through it. The wallet's refusals of a sign-in that a page words itself:
+`SITE_NOT_UPGRADED`, `KEY_NOT_FOUND` (with `reason` `"NO_PHRASE"` when the wallet holds no recovery phrase to make
+the key from), `HEIGHT_UNCONFIRMED` and `VERIFY_UNAVAILABLE` (with `reason` `"KEY_STATE"` when it could not read the
+account's key record); the error's `reason` field carries the wallet's reason. This SDK maps codes, not words:
+`shortMessage` is the wallet's own text.
+
 ## Capability / version negotiation
 
 The provider API evolves **additively**: detect features instead of assuming them:
@@ -408,7 +437,7 @@ The provider API evolves **additively**: detect features instead of assuming the
 ```ts
 const wallet = await getWallet();
 if (!wallet.supportsSiwc) promptUpdate();              // cheap sync boolean
-const caps = await wallet.getCapabilities();            // { version, siwc, discovery, events, methods } | null
+const caps = await wallet.getCapabilities();            // { version, siwc, siwcNewKey, discovery, events, methods } | null
 ```
 
 Old wallets degrade gracefully: `getPermissions()` → `[]`, `revokePermissions()` → `{revoked:false}`,
@@ -447,13 +476,15 @@ codes of [Links](#links-webcsd), and every wallet code below.
 > source of truth. `mapProviderError` and the write wrappers keep the wallet's code on the error (except
 > `UNKNOWN_KIND`, which throws `UnsupportedMethodError` with `UNSUPPORTED_METHOD`, and `APPROVAL_CLOSED`, which
 > throws `UserRejectedError` with `USER_REJECTED`) and classify every code listed there as of wallet 0.3.7 except
-> `RESERVATION_UNCONFIRMED` and `SEAL_UNPROVEN`, which the wallet returns to its popup and approval window only: retryable (`VERIFY_UNAVAILABLE`, `OFFER_UNKNOWN`, `REVIEW_REQUIRED`,
-> `SEAL_NOT_MINED`, and `WALLET_UNAVAILABLE` on `connect` and `getAddress`: nothing was sent), in flight
+> `RESERVATION_UNCONFIRMED` and `SEAL_UNPROVEN`, which the wallet returns to its popup and approval window only,
+> plus `KEY_NOT_FOUND`, `HEIGHT_UNCONFIRMED` and `SITE_NOT_UPGRADED`: retryable (`VERIFY_UNAVAILABLE`, `OFFER_UNKNOWN`, `REVIEW_REQUIRED`,
+> `SEAL_NOT_MINED`, `HEIGHT_UNCONFIRMED`, and `WALLET_UNAVAILABLE` on `connect` and `getAddress`: nothing was sent), in flight
 > (`SUBMIT_MAYBE_INFLIGHT`, `SUBMIT_DUPLICATE`, and `WALLET_UNAVAILABLE` on a write method: `send`,
 > `fillOffer`, `propose`, `attest`, `sealClaim`, `revealClaim`), and final (every other code, including
 > `OFFER_SOURCE_CONFLICT`, `FILL_LEGACY_SUNSET`, `VERIFY_HORIZON`, `VERIFY_UNREPRESENTABLE`,
-> `RESERVATION_DENIED`, `RPC_BLOCK_MISMATCH`, `FILL_IN_PROGRESS`, `SEAL_UNKNOWN`, `FILL_ALREADY_SENT` and
-> `KEY_RECORD_REFUSED`; `retryable: false`). `KEY_RECORD_REFUSED` (since wallet 0.3.7): a `propose` or `sealClaim`
+> `RESERVATION_DENIED`, `RPC_BLOCK_MISMATCH`, `FILL_IN_PROGRESS`, `SEAL_UNKNOWN`, `FILL_ALREADY_SENT`,
+> `KEY_RECORD_REFUSED`, `KEY_NOT_FOUND` and `SITE_NOT_UPGRADED`; `retryable: false`). A wallet `reason` sent beside
+> the code is kept on the error's `reason`. `KEY_RECORD_REFUSED` (since wallet 0.3.7): a `propose` or `sealClaim`
 > in the domain `csd.key`, which holds key records; the wallet signs none for a page and refuses it before it is
 > queued. `SEAL_UNKNOWN`: `revealClaim` named a txid this account holds no sealed claim for; reveal
 > from the account that sealed it. The wallet sends that code since 0.3.4; 0.3.3 sends the same
@@ -572,8 +603,8 @@ has to handle.
 
 - The SDK is **0.x**: minor versions may change the API until 1.0 (semver: 0.y.z makes no
   compatibility promise). Read the changelog before upgrading.
-- **In apps: pin exactly** (`"@inversealtruism/cairn-sdk": "0.9.7"`) and commit your lockfile.
-  **In libraries that depend on the SDK: use a range** (`^0.9.5`; on 0.x a caret stays inside one minor) to avoid duplicate installs.
+- **In apps: pin exactly** (`"@inversealtruism/cairn-sdk": "0.10.0"`) and commit your lockfile.
+  **In libraries that depend on the SDK: use a range** (`^0.10.0`; on 0.x a caret stays inside one minor) to avoid duplicate installs.
 - The low-level **`@inversealtruism/csd-*` packages are versioned independently**, so their numbers differ.
   If you depend on more than one, pin each exactly and make sure your lockfile resolves a single
   `@inversealtruism/csd-codec` and a single `@inversealtruism/csd-crypto` (a codec that *signs* must be the

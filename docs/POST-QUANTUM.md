@@ -117,11 +117,13 @@ So any CairnX or Uplink record you build pays the larger of the node's price and
   H, and keeps working for whoever still holds its old key.
 - csd-siwc gains `verifySiwcWithKeyRecord`, which a server gives the address's key record. It takes the new key's
   signature and, from H, refuses the curve key for a bound address. Until a verifier uses it, the old key of a bound
-  address still passes there. csd-siwc 0.1.27 (published on 2026-12-12, the version this SDK pins) exports it.
+  address still passes there. csd-siwc 0.1.27 (published on 2026-12-12) exports it; this SDK's tests pin 0.1.28.
+- A page asks for the new form with `signInWithCsd({ nonce, newKey: true })`; the wallet then answers with `pub32`
+  and `sig`. The server pattern is in [`SDK-GUIDE.md`](SDK-GUIDE.md), "Sign-in with the new key".
 
 ## What this SDK does today, and next
 
-cairn-sdk 0.9.7:
+cairn-sdk 0.10.0:
 
 - The fill check (`preverifyOffer`, `verifyOfferForFill`) names an offer's author with csd-crypto `recordAuthor` and
   H from csd-codec `PQ_HEIGHT` (both take `pqHeight` to name another, such as a test network's). Below H, and while H is unset, the
@@ -140,10 +142,12 @@ cairn-sdk 0.9.7:
   CairnX minimum.
 - The provider error `KEY_RECORD_REFUSED` (wallet 0.3.7) is named: a page's record in `csd.key`, which the wallet
   does not sign for a page, final.
+- Sign-in with the new key is typed: `SiwcParams.newKey`, the new form `pub32` and `sig` of `SiwcResult`,
+  `WalletCapabilities.siwcNewKey`, and the wallet codes `SITE_NOT_UPGRADED` and `KEY_NOT_FOUND` (final) and
+  `HEIGHT_UNCONFIRMED` (retryable), with the wallet's `reason` kept on the error.
 
 Planned for later releases, each when the part it depends on ships:
 
-- provider types for sign-in with the new key, with the Cairn Wallet release that signs in with it;
 - the mark on a waiting reward in the indexer's coin list, documented once the indexer serves it.
 
 Until then, treat this page as the list of what your own code has to handle.

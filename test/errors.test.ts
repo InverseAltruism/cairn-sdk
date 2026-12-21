@@ -91,6 +91,9 @@ for (const [code, error] of [["SEAL_UNKNOWN", "no sealed claim for this txid in 
   const msg = "the wallet signs no record in the domain csd.key for a page";
   const e = mapProviderError(msg, "KEY_RECORD_REFUSED");
   ok("KEY_RECORD_REFUSED -> final, code and message kept, not maybe-sent", e.code === "KEY_RECORD_REFUSED" && e.retryable === false && e.shortMessage === msg && !(e instanceof SubmitInFlightError));
+  // The wallet's reason rides a nested refusal too (KEY_NOT_FOUND on a send from an account without a phrase).
+  const nested = mapSubmitResultError({ ok: false, code: "KEY_NOT_FOUND", error: "no matching key", reason: "NO_PHRASE" });
+  ok("KEY_NOT_FOUND nested: final, reason NO_PHRASE kept", nested.code === "KEY_NOT_FOUND" && nested.retryable === false && nested.reason === "NO_PHRASE");
   const u = mapProviderError("a code a later wallet adds", "SOME_LATER_CODE");
   ok("HAPPY PATH: a code this release does not list still passes through as sent, final", u.code === "SOME_LATER_CODE" && u.retryable === false);
 }

@@ -6,13 +6,16 @@
 // Offline: the server binds 127.0.0.1 on an ephemeral port, every other answer comes from a stub.
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { addrFromPriv } from "@inversealtruism/csd-crypto";
-import { CSD_CHAIN_MAINNET, rfc3339, signSiwc, SIWC_VERSION } from "@inversealtruism/csd-siwc";
+import { PQ_HEIGHT, hb, hx } from "@inversealtruism/csd-codec";
+import { addrFromPriv, keyCommitment, newAddress } from "@inversealtruism/csd-crypto";
+import { buildSiwcMessage, CSD_CHAIN_MAINNET, rfc3339, signSiwc, siwcDigest, SIWC_VERSION } from "@inversealtruism/csd-siwc";
+import { signSignInDigest, slhKeygen } from "@inversealtruism/csd-slh";
 import { Cairn, CairnError, SubmitInFlightError, WalletConnection, errorCode } from "@inversealtruism/cairn-sdk";
 import { rpcTxToTx, txid } from "@inversealtruism/cairn-sdk/chain";
 import { mockCairnProvider } from "@inversealtruism/cairn-sdk/testing";
@@ -246,8 +249,48 @@ await ok("node-signer: a 2xx body that is not the node's explicit success (null,
   }
 });
 
+// examples/relying-party.mjs is csd-siwc's example (csd-sdk packages/siwc/examples/relying-party.mjs) copied byte for
+// byte from csd-sdk commit 90c0f4d; both servers below verify through it. A local edit fails here: change it in
+// csd-sdk, where its own test runs it, and copy it again with the new commit and digest. The copy is temporary
+// (2026-12-19): at its next release csd-siwc ships the example as a subpath export, cairn-sdk then imports it by
+// name, and this copy and this row go.
+await ok("examples/relying-party.mjs is csd-siwc's example, byte for byte (csd-sdk 90c0f4d)", () => {
+  assert.equal(createHash("sha256").update(readFileSync(join(root, "examples/relying-party.mjs"))).digest("hex"),
+    "82b8ef7264cf17f18bb4d32e5c5b2f62e66f71ee00f6c06c43fa29535c2796b6");
+});
+
+// The keys of the sign-in tests: an old curve key without a record, an old address bound to an SLH-DSA key by a
+// record, a key the record does not name, and a new address made from its own key. H is csd-codec PQ_HEIGHT, which
+// the example takes; the stub indexer answers GET /key/<address> in csd-indexer's shape.
+if (PQ_HEIGHT === null) throw new Error("the sign-in tests need csd-codec to name H");
+const H = PQ_HEIGHT;
+const boundPriv = randomBytes(32).toString("hex"), bound = addrFromPriv(boundPriv);
+const boundKey = slhKeygen(new Uint8Array(48).fill(7)), otherKey = slhKeygen(new Uint8Array(48).fill(9));
+const freshAddr = newAddress(hx(otherKey.publicKey));
+// delayMs: a late indexer, so that two requests are inside the read at once.
+const indexer = { tip: H - 1, down: false, delayMs: 0, records: new Map([[bound, keyCommitment(hx(boundKey.publicKey))]]) };
+const indexerServer = createServer(async (req, res) => {
+  if (indexer.delayMs) await new Promise((r) => setTimeout(r, indexer.delayMs));
+  const m = /^\/key\/(0x[0-9a-f]{40})$/.exec(req.url ?? "");
+  if (indexer.down || !m) { res.writeHead(indexer.down ? 503 : 404, { "content-type": "application/json" }); res.end("{\"error\":\"index not ready\"}"); return; }
+  const commitment = indexer.records.get(m[1]) ?? null;
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(JSON.stringify({ ok: true, address: m[1], tip_height: indexer.tip, pq_height: H, key: commitment && { commitment, txid: `0x${"11".repeat(32)}`, height: H - 1000 }, records: [] }));
+});
+await new Promise((resolve) => indexerServer.listen(0, "127.0.0.1", resolve));
+const indexerUrl = `http://127.0.0.1:${indexerServer.address().port}`;
+const fieldsFor = (domain, account, nonce) => {
+  const now = Date.now();
+  return { domain, account, uri: `http://${domain}/`, version: SIWC_VERSION, chainId: CSD_CHAIN_MAINNET, nonce, issuedAt: rfc3339(now), expirationTime: rfc3339(now + 600_000) };
+};
+const signOld = (domain, account, nonce, priv) => { const s = signSiwc(fieldsFor(domain, account, nonce), priv); return { message: s.message, sig64: s.sig64, pub33: s.pub33 }; };
+const signNew = (domain, account, nonce, key) => {
+  const message = buildSiwcMessage(fieldsFor(domain, account, nonce));
+  return { message, pub32: hx(key.publicKey), sig: hx(signSignInDigest(hb(siwcDigest(message)), key.secretKey)) };
+};
+
 console.log("sample server, Sign in with CSD:");
-const server = spawn(process.execPath, [join(root, "examples/integrate-wallet/server.mjs")], { env: { ...process.env, PORT: "0" }, stdio: ["ignore", "pipe", "inherit"] });
+const server = spawn(process.execPath, [join(root, "examples/integrate-wallet/server.mjs")], { env: { ...process.env, PORT: "0", INDEXER_URL: indexerUrl }, stdio: ["ignore", "pipe", "inherit"] });
 try {
   const base = await new Promise((resolve, reject) => {
     let seen = "";
@@ -300,6 +343,64 @@ try {
     assert.equal(r.status, 401);
     assert.equal((await r.json()).error, "domain-mismatch");
   });
+  // Each case from H unless it says otherwise: the indexer's tip is H - 1, so the next block is H.
+  const verifyWith = async (signer) => { const x = await nonceFor(); return post("/auth/siwc/verify", signer(x.nonce), x.cookie); };
+  await ok("the new form with the key the record names: ok, the account's session", async () => {
+    const r = await verifyWith((n) => signNew(base.domain, bound, n, boundKey));
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true, account: bound });
+  });
+  await ok("the new form from a new address without a record (made from the key): ok", async () => {
+    const r = await verifyWith((n) => signNew(base.domain, freshAddr, n, otherKey));
+    assert.deepEqual([r.status, await r.json()], [200, { ok: true, account: freshAddr }]);
+  });
+  await ok("the new form with a key the record does not name: refused, key-mismatch", async () => {
+    const r = await verifyWith((n) => signNew(base.domain, bound, n, otherKey));
+    assert.deepEqual([r.status, (await r.json()).error], [401, "key-mismatch"]);
+  });
+  await ok("the old key of an account with a record, from H: refused, old-key-after-fork", async () => {
+    const r = await verifyWith((n) => signOld(base.domain, bound, n, boundPriv));
+    assert.deepEqual([r.status, (await r.json()).error], [401, "old-key-after-fork"]);
+  });
+  await ok("HAPPY PATH: the old key of an account with a record, below H: ok", async () => {
+    indexer.tip = H - 2;
+    try {
+      const r = await verifyWith((n) => signOld(base.domain, bound, n, boundPriv));
+      assert.deepEqual([r.status, await r.json()], [200, { ok: true, account: bound }]);
+    } finally { indexer.tip = H - 1; }
+  });
+  // A caller can make the read fail, so neither form is taken unread: each gets 503 with retry.
+  const refusedUnread = [503, { ok: false, error: "key-state-unavailable", retry: true }];
+  await ok("the key record does not read: the new form is refused with retry (503)", async () => {
+    indexer.down = true;
+    try {
+      const n = await verifyWith((x) => signNew(base.domain, bound, x, boundKey));
+      assert.deepEqual([n.status, await n.json()], refusedUnread);
+    } finally { indexer.down = false; }
+  });
+  await ok("the key record does not read: the old key of an account with a record is refused with retry (503)", async () => {
+    indexer.down = true;
+    try {
+      const r = await verifyWith((x) => signOld(base.domain, bound, x, boundPriv));
+      assert.deepEqual([r.status, await r.json()], refusedUnread);
+    } finally { indexer.down = false; }
+  });
+  await ok("the key record does not read: the old key of an account without a record is refused with retry (503)", async () => {
+    indexer.down = true;
+    try {
+      const r = await verifyWith((x) => sign(x));
+      assert.deepEqual([r.status, await r.json()], refusedUnread);
+    } finally { indexer.down = false; }
+  });
+  await ok("one signed message sent twice at once against a late indexer: exactly one 200", async () => {
+    const x = await nonceFor();
+    const signedOnce = signNew(base.domain, bound, x.nonce, boundKey);
+    indexer.delayMs = 300;
+    try {
+      const both = await Promise.all([post("/auth/siwc/verify", signedOnce, x.cookie), post("/auth/siwc/verify", signedOnce, x.cookie)]);
+      assert.deepEqual(both.map((r) => r.status).sort(), [200, 401]);
+    } finally { indexer.delayMs = 0; }
+  });
   await ok("the page is served; files outside the served list are not", async () => {
     assert.match(await (await fetch(`${base.url}/`)).text(), /Integrate the Cairn Wallet/);
     assert.equal((await fetch(`${base.url}/server.mjs`)).status, 404);
@@ -307,6 +408,54 @@ try {
 } finally {
   server.kill();
 }
+
+console.log("siwc-login.mjs, its server half:");
+{
+  const { mountSiwc } = await import(pathToFileURL(join(root, "examples", "siwc-login.mjs")).href);
+  const routes = new Map();
+  mountSiwc({ post: (path, handler) => routes.set(path, handler) }, indexerUrl);
+  const call = async (path, body) => {
+    const out = { status: 200, body: undefined };
+    const res = { status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } };
+    await routes.get(path)({ body }, res);
+    return out;
+  };
+  const verify = async (signer) => {
+    const { body: { nonce } } = await call("/auth/siwc/nonce");
+    return call("/auth/siwc/verify", signer(nonce));
+  };
+  const plainPriv = randomBytes(32).toString("hex"), plain = addrFromPriv(plainPriv);
+  await ok("HAPPY PATH: the old form of an account without a record: ok", async () => {
+    assert.deepEqual(await verify((n) => signOld("acme.example", plain, n, plainPriv)), { status: 200, body: { ok: true, account: plain } });
+  });
+  await ok("the new form with the record's key: ok", async () => {
+    assert.deepEqual(await verify((n) => signNew("acme.example", bound, n, boundKey)), { status: 200, body: { ok: true, account: bound } });
+  });
+  await ok("the old key of an account with a record, from H: refused, old-key-after-fork", async () => {
+    assert.deepEqual(await verify((n) => signOld("acme.example", bound, n, boundPriv)), { status: 401, body: { ok: false, error: "old-key-after-fork" } });
+  });
+  await ok("the key record does not read: each form is refused with 503, the old key with or without a record too", async () => {
+    indexer.down = true;
+    try {
+      const statuses = [
+        (await verify((n) => signNew("acme.example", bound, n, boundKey))).status,
+        (await verify((n) => signOld("acme.example", bound, n, boundPriv))).status,
+        (await verify((n) => signOld("acme.example", plain, n, plainPriv))).status,
+      ];
+      assert.deepEqual(statuses, [503, 503, 503]);
+    } finally { indexer.down = false; }
+  });
+  await ok("one signed message sent twice at once against a late indexer: exactly one 200", async () => {
+    const { body: { nonce } } = await call("/auth/siwc/nonce");
+    const signedOnce = signNew("acme.example", bound, nonce, boundKey);
+    indexer.delayMs = 300;
+    try {
+      const both = await Promise.all([call("/auth/siwc/verify", signedOnce), call("/auth/siwc/verify", signedOnce)]);
+      assert.deepEqual(both.map((r) => r.status).sort(), [200, 401]);
+    } finally { indexer.delayMs = 0; }
+  });
+}
+indexerServer.close();
 
 console.log("browser samples, bundled and run in Node against stubs:");
 // The few DOM calls the two samples make. Serializing a node escapes its text, as a browser does; an innerHTML write

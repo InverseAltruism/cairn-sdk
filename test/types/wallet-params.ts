@@ -8,6 +8,8 @@
 // signInWithCsd types its params as unknown and refuses at run time; the shape below is what it accepts.
 // pnpm typecheck compiles this file: an SDK param type in src/connect.ts that differs from the snapshot fails it.
 // Nothing here reads the wallet; the snapshot is checked against the wallet by hand at each wallet release.
+// signInWithCsd's `newKey` is the name agreed with the wallet on 2026-12-19 for its sign-in with the new key, ahead of
+// the wallet release that reads it.
 import type { AttestParams, CairnProvider, FillParams, ProposeParams, SealClaimParams, SendParams, SiwcParams } from "../../src/connect.js";
 
 type Out = { to: string; value: number };
@@ -17,7 +19,7 @@ interface WalletParams {
   fillOffer: { proposalId: string; outputs: Out[]; score?: number; confidence?: number; fee?: number };
   sealClaim: { domain?: string; claim: string; fee?: number };
   send: { to: string; amount: number; fee?: number } | { outputs: Out[]; fee?: number };
-  signInWithCsd: { nonce: string; statement?: string; uri?: string; expirationSecs?: number; notBeforeSecs?: number; requestId?: string; resources?: string[]; domain?: string };
+  signInWithCsd: { nonce: string; statement?: string; uri?: string; expirationSecs?: number; notBeforeSecs?: number; requestId?: string; resources?: string[]; domain?: string; newKey?: boolean };
   revealClaim: string;
 }
 
